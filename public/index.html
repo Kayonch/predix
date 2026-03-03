@@ -1,0 +1,2038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Predix — AI Prediction Market Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#080b12;--bg2:#0d1117;--bg3:#131a24;--bg4:#1a2232;
+  --border:#1e2d40;--border2:#243547;
+  --accent:#00d4ff;--accent2:#7c3aed;--accent3:#10b981;--accent4:#f59e0b;--red:#ef4444;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;
+  --font:'Syne',sans-serif;--mono:'Space Mono',monospace;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;overflow-x:hidden}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ── LAYOUT ── */
+.app{display:flex;min-height:100vh}
+
+/* ── SIDEBAR ── */
+.sidebar{
+  width:220px;min-width:220px;background:var(--bg2);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;position:fixed;height:100vh;z-index:100;
+  transition:width .3s;
+}
+.sidebar.collapsed{width:64px}
+.sidebar-logo{
+  padding:24px 20px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:12px;cursor:pointer;
+}
+.logo-icon{
+  width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border-radius:10px;display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:14px;color:#fff;flex-shrink:0;
+}
+.logo-text{font-size:18px;font-weight:800;letter-spacing:-.5px;white-space:nowrap;overflow:hidden}
+.logo-text span{color:var(--accent)}
+.sidebar.collapsed .logo-text,.sidebar.collapsed .nav-label,.sidebar.collapsed .sidebar-bottom-label{display:none}
+
+.nav{flex:1;padding:16px 0;overflow-y:auto}
+.nav-item{
+  display:flex;align-items:center;gap:12px;padding:11px 20px;
+  cursor:pointer;transition:all .2s;position:relative;border-left:3px solid transparent;
+  text-decoration:none;color:var(--text2);font-size:14px;font-weight:600;
+  white-space:nowrap;
+}
+.nav-item:hover{background:var(--bg3);color:var(--text);border-left-color:var(--border2)}
+.nav-item.active{background:var(--bg3);color:var(--accent);border-left-color:var(--accent)}
+.nav-icon{font-size:18px;flex-shrink:0;width:24px;text-align:center}
+.nav-badge{
+  margin-left:auto;background:var(--accent2);color:#fff;
+  font-size:10px;padding:2px 6px;border-radius:10px;
+}
+
+.sidebar-bottom{padding:16px;border-top:1px solid var(--border)}
+.autobet-toggle{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;
+  background:var(--bg3);border-radius:10px;cursor:pointer;
+}
+.toggle-dot{
+  width:36px;height:20px;background:var(--border2);border-radius:10px;
+  position:relative;transition:.3s;flex-shrink:0;
+}
+.toggle-dot::after{
+  content:'';position:absolute;width:14px;height:14px;background:#fff;
+  border-radius:50%;top:3px;left:3px;transition:.3s;
+}
+.toggle-dot.on{background:var(--accent3)}
+.toggle-dot.on::after{transform:translateX(16px)}
+.sidebar-bottom-label{font-size:12px;font-weight:600;color:var(--text2);line-height:1.3}
+.sidebar-bottom-label span{display:block;font-size:10px;color:var(--text3);margin-top:1px}
+
+/* ── MAIN ── */
+.main{margin-left:220px;flex:1;display:flex;flex-direction:column;transition:margin-left .3s;min-width:0}
+.sidebar.collapsed~.main{margin-left:64px}
+
+/* ── TOPBAR ── */
+.topbar{
+  height:60px;background:var(--bg2);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 28px;gap:20px;position:sticky;top:0;z-index:50;
+}
+.topbar-title{font-size:16px;font-weight:700;flex:1}
+.topbar-stat{
+  display:flex;align-items:center;gap:8px;padding:6px 14px;
+  background:var(--bg3);border:1px solid var(--border);border-radius:8px;
+}
+.topbar-stat-label{font-size:11px;color:var(--text3);font-family:var(--mono)}
+.topbar-stat-val{font-size:13px;font-weight:700;font-family:var(--mono)}
+.green{color:var(--accent3)}.red{color:var(--red)}.blue{color:var(--accent)}.yellow{color:var(--accent4)}.purple{color:var(--accent2)}
+.pulse{width:8px;height:8px;background:var(--accent3);border-radius:50%;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+
+/* ── PAGE ── */
+.page{display:none;padding:28px;animation:fadeIn .3s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+.page-header{margin-bottom:28px}
+.page-header h1{font-size:24px;font-weight:800;letter-spacing:-.5px}
+.page-header p{color:var(--text2);font-size:14px;margin-top:4px}
+
+/* ── CARDS ── */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:28px}
+.card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px;
+  transition:border-color .2s;
+}
+.card:hover{border-color:var(--border2)}
+.card-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:8px}
+.card-value{font-size:28px;font-weight:800;font-family:var(--mono);letter-spacing:-1px}
+.card-sub{font-size:12px;color:var(--text2);margin-top:4px}
+.card-icon{font-size:28px;float:right;margin-top:-4px}
+
+/* ── GRID ── */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px}
+@media(max-width:1100px){.grid3{grid-template-columns:1fr 1fr}}
+@media(max-width:768px){.grid2,.grid3{grid-template-columns:1fr}.sidebar{width:64px}.main{margin-left:64px}}
+
+/* ── SECTION CARD ── */
+.section{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:20px}
+.section-title{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+
+/* ── TABLE ── */
+.table-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;background:var(--bg2)}
+th{background:var(--bg3);padding:12px 16px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);font-weight:700;white-space:nowrap}
+td{padding:12px 16px;border-top:1px solid var(--border);font-size:13px;vertical-align:middle}
+tr:hover td{background:rgba(255,255,255,.02)}
+
+/* ── BADGE ── */
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:.04em}
+.badge-buy{background:rgba(16,185,129,.15);color:var(--accent3);border:1px solid rgba(16,185,129,.3)}
+.badge-sell{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3)}
+.badge-skip{background:rgba(100,116,139,.15);color:var(--text3);border:1px solid rgba(100,116,139,.3)}
+.badge-sports{background:rgba(0,212,255,.1);color:var(--accent);border:1px solid rgba(0,212,255,.2)}
+.badge-crypto{background:rgba(245,158,11,.1);color:var(--accent4);border:1px solid rgba(245,158,11,.2)}
+.badge-politics{background:rgba(124,58,237,.1);color:var(--accent2);border:1px solid rgba(124,58,237,.2)}
+.badge-pending{background:rgba(245,158,11,.1);color:var(--accent4)}
+.badge-won{background:rgba(16,185,129,.1);color:var(--accent3)}
+.badge-lost{background:rgba(239,68,68,.1);color:var(--red)}
+
+/* ── CONFIDENCE BAR ── */
+.conf-bar{display:flex;align-items:center;gap:8px}
+.conf-track{width:80px;height:6px;background:var(--bg4);border-radius:3px;overflow:hidden}
+.conf-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent2),var(--accent))}
+
+/* ── BUTTONS ── */
+.btn{
+  display:inline-flex;align-items:center;gap:8px;padding:10px 20px;
+  border-radius:10px;font-family:var(--font);font-size:13px;font-weight:700;
+  cursor:pointer;transition:all .2s;border:none;
+}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.btn-primary:hover{opacity:.85;transform:translateY(-1px)}
+.btn-outline{background:transparent;border:1px solid var(--border2);color:var(--text)}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.btn-danger{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3)}
+.btn-danger:hover{background:rgba(239,68,68,.25)}
+.btn-success{background:rgba(16,185,129,.15);color:var(--accent3);border:1px solid rgba(16,185,129,.3)}
+.btn-success:hover{background:rgba(16,185,129,.25)}
+
+/* ── INPUTS ── */
+.input-group{margin-bottom:16px}
+.input-label{font-size:12px;font-weight:700;color:var(--text2);margin-bottom:6px;display:block}
+.input{
+  width:100%;padding:10px 14px;background:var(--bg3);border:1px solid var(--border);
+  border-radius:10px;color:var(--text);font-family:var(--font);font-size:13px;
+  transition:border-color .2s;outline:none;
+}
+.input:focus{border-color:var(--accent)}
+.input-row{display:flex;gap:10px;align-items:center}
+.input-row .input{flex:1}
+
+/* ── MARKET CARDS ── */
+.market-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.market-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:14px;
+  padding:18px;cursor:pointer;transition:all .2s;
+}
+.market-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.market-card-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.market-card-q{font-size:14px;font-weight:600;line-height:1.4;flex:1;margin-right:12px}
+.market-prob{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--accent);white-space:nowrap}
+.market-bar{height:6px;background:var(--bg4);border-radius:3px;overflow:hidden;margin-bottom:12px}
+.market-bar-fill{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:3px}
+.market-meta{display:flex;gap:12px;font-size:11px;color:var(--text3);font-family:var(--mono)}
+
+/* ── ANALYSIS PAGE ── */
+.agent-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.agent-card{
+  background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:16px;
+  text-align:center;transition:all .3s;
+}
+.agent-card.running{border-color:var(--accent);animation:glow .8s infinite alternate}
+.agent-card.done{border-color:var(--accent3)}
+@keyframes glow{from{box-shadow:0 0 0 rgba(0,212,255,0)}to{box-shadow:0 0 16px rgba(0,212,255,.2)}}
+.agent-icon{font-size:32px;margin-bottom:8px}
+.agent-name{font-size:12px;font-weight:700;color:var(--text2)}
+.agent-status{font-size:11px;color:var(--text3);margin-top:4px}
+
+.verdict-card{
+  background:var(--bg3);border:2px solid var(--accent);border-radius:16px;
+  padding:24px;text-align:center;margin-bottom:20px;
+  background:linear-gradient(135deg,rgba(0,212,255,.05),rgba(124,58,237,.05));
+}
+.verdict-label{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--text3);margin-bottom:8px}
+.verdict-big{font-size:48px;font-weight:800;letter-spacing:-2px}
+.verdict-buy{color:var(--accent3)}
+.verdict-sell{color:var(--red)}
+.verdict-skip{color:var(--text3)}
+
+/* ── FEED ── */
+.feed-item{
+  display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--border);
+  animation:slideIn .3s ease;
+}
+@keyframes slideIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+.feed-icon{
+  width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+  font-size:16px;flex-shrink:0;
+}
+.feed-content{flex:1}
+.feed-title{font-size:13px;font-weight:600;margin-bottom:2px}
+.feed-sub{font-size:11px;color:var(--text3);font-family:var(--mono)}
+.feed-time{font-size:10px;color:var(--text3);font-family:var(--mono);flex-shrink:0;margin-top:2px}
+
+/* ── ARBITRAGE ── */
+.arb-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px;
+  margin-bottom:16px;transition:border-color .2s;
+}
+.arb-card.value{border-color:var(--accent3)}
+.arb-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.arb-question{font-size:14px;font-weight:600;flex:1;margin-right:16px;line-height:1.4}
+.arb-edge{font-family:var(--mono);font-weight:700;font-size:20px}
+.arb-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.arb-platform{background:var(--bg3);border-radius:10px;padding:12px;text-align:center}
+.arb-platform-name{font-size:10px;font-weight:700;letter-spacing:.08em;color:var(--text3);margin-bottom:4px}
+.arb-platform-yes{font-size:18px;font-weight:700;font-family:var(--mono);color:var(--accent3)}
+.arb-platform-no{font-size:13px;color:var(--text3);font-family:var(--mono)}
+
+/* ── BANKROLL CHART ── */
+.chart-wrap{height:200px;position:relative;margin:8px 0}
+.chart-line{width:100%;height:100%}
+
+/* ── KELLY CALC ── */
+.kelly-result{
+  background:linear-gradient(135deg,rgba(0,212,255,.08),rgba(124,58,237,.08));
+  border:1px solid var(--accent);border-radius:12px;padding:20px;text-align:center;
+}
+.kelly-amount{font-size:40px;font-weight:800;font-family:var(--mono);color:var(--accent)}
+.kelly-label{font-size:12px;color:var(--text2);margin-top:4px}
+
+/* ── SETTINGS ── */
+.api-row{
+  display:flex;align-items:center;gap:12px;padding:14px;
+  background:var(--bg3);border:1px solid var(--border);border-radius:10px;margin-bottom:10px;
+}
+.api-icon{font-size:24px;flex-shrink:0}
+.api-info{flex:1}
+.api-name{font-size:13px;font-weight:700}
+.api-desc{font-size:11px;color:var(--text3);margin-top:2px}
+.api-input{
+  width:260px;padding:8px 12px;background:var(--bg4);border:1px solid var(--border);
+  border-radius:8px;color:var(--text);font-family:var(--mono);font-size:12px;outline:none;
+  transition:border-color .2s;
+}
+.api-input:focus{border-color:var(--accent)}
+.api-input::placeholder{color:var(--text3)}
+.api-status{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.api-status.set{background:var(--accent3)}
+.api-status.empty{background:var(--border2)}
+
+/* ── MEMORY CALIBRATION ── */
+.cal-table td:first-child{font-family:var(--mono);color:var(--text2)}
+.cal-bar-cell{width:200px}
+.accuracy-bar{height:8px;background:var(--bg4);border-radius:4px;overflow:hidden}
+.accuracy-fill{height:100%;border-radius:4px}
+
+/* ── STATS RING ── */
+.ring-wrap{display:flex;justify-content:center;margin:16px 0}
+.ring{width:120px;height:120px;position:relative}
+.ring svg{transform:rotate(-90deg)}
+.ring-val{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}
+.ring-num{font-size:24px;font-weight:800;font-family:var(--mono)}
+.ring-lbl{font-size:10px;color:var(--text3)}
+
+/* ── NOTIFICATIONS ── */
+.notif{
+  position:fixed;bottom:24px;right:24px;z-index:999;
+  background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+  padding:14px 18px;font-size:13px;display:flex;gap:10px;align-items:center;
+  box-shadow:0 8px 32px rgba(0,0,0,.4);transform:translateY(80px);opacity:0;
+  transition:all .3s;max-width:320px;
+}
+.notif.show{transform:translateY(0);opacity:1}
+.notif.success{border-color:var(--accent3)}
+.notif.error{border-color:var(--red)}
+
+/* ── LOADING ── */
+.spinner{
+  width:20px;height:20px;border:2px solid var(--border2);
+  border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── TABS ── */
+.tabs{display:flex;gap:4px;background:var(--bg3);padding:4px;border-radius:10px;margin-bottom:20px;width:fit-content}
+.tab{padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;color:var(--text3)}
+.tab.active{background:var(--bg2);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+
+/* ── EMPTY STATE ── */
+.empty{text-align:center;padding:60px 20px;color:var(--text3)}
+.empty-icon{font-size:48px;margin-bottom:12px}
+.empty-text{font-size:14px}
+
+/* ── SEARCH ── */
+.search-wrap{position:relative;margin-bottom:20px}
+.search-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:16px}
+.search-input{
+  width:100%;padding:11px 14px 11px 42px;background:var(--bg3);
+  border:1px solid var(--border);border-radius:10px;color:var(--text);
+  font-family:var(--font);font-size:13px;outline:none;transition:border-color .2s;
+}
+.search-input:focus{border-color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ── SIDEBAR ── -->
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-logo" onclick="toggleSidebar()">
+    <div class="logo-icon">PX</div>
+    <div class="logo-text"><span>Pred</span>ix</div>
+  </div>
+  <div class="nav">
+    <a class="nav-item active" onclick="goTo('dashboard')">
+      <span class="nav-icon">⬡</span><span class="nav-label">Dashboard</span>
+    </a>
+    <a class="nav-item" onclick="goTo('markets')">
+      <span class="nav-icon">◈</span><span class="nav-label">Markets</span>
+    </a>
+    <a class="nav-item" onclick="goTo('analysis')">
+      <span class="nav-icon">◎</span><span class="nav-label">Analysis</span>
+    </a>
+    <a class="nav-item" onclick="goTo('arbitrage')">
+      <span class="nav-icon">⇄</span><span class="nav-label">Arbitrage</span><span class="nav-badge">3</span>
+    </a>
+    <a class="nav-item" onclick="goTo('feed')">
+      <span class="nav-icon">◉</span><span class="nav-label">Live Feed</span>
+    </a>
+    <a class="nav-item" onclick="goTo('bets')">
+      <span class="nav-icon">◻</span><span class="nav-label">Bets</span>
+    </a>
+    <a class="nav-item" onclick="goTo('bankroll')">
+      <span class="nav-icon">◈</span><span class="nav-label">Bankroll</span>
+    </a>
+    <a class="nav-item" onclick="goTo('memory')">
+      <span class="nav-icon">◑</span><span class="nav-label">AI Memory</span>
+    </a>
+    <a class="nav-item" onclick="goTo('terminal')">
+      <span class="nav-icon">📈</span><span class="nav-label">Terminal</span>
+    </a>
+    <a class="nav-item" onclick="goTo('settings')">
+      <span class="nav-icon">◧</span><span class="nav-label">Settings</span>
+    </a>
+  </div>
+  <div class="sidebar-bottom">
+    <div class="autobet-toggle" onclick="toggleAutobet()">
+      <div class="toggle-dot" id="autobetDot"></div>
+      <div class="sidebar-bottom-label">Auto-Bet<span id="autobetStatus">OFF</span></div>
+    </div>
+  </div>
+</nav>
+
+<!-- ── MAIN ── -->
+<div class="main" id="main">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-title" id="pageTitle">Dashboard</div>
+    <div class="topbar-stat">
+      <span class="topbar-stat-label">BALANCE</span>
+      <span class="topbar-stat-val green" id="topBalance">$1,000.00</span>
+    </div>
+    <div class="topbar-stat">
+      <span class="topbar-stat-label">WIN RATE</span>
+      <span class="topbar-stat-val blue" id="topWinRate">—</span>
+    </div>
+    <div class="topbar-stat">
+      <div class="pulse"></div>
+      <span class="topbar-stat-label" style="margin-left:6px">LIVE</span>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       PAGE 1: DASHBOARD
+  ══════════════════════════════════════════ -->
+  <div class="page active" id="page-dashboard">
+    <div class="page-header">
+      <h1>Dashboard</h1>
+      <p>Your AI prediction command center</p>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-label">Balance</div>
+        <div class="card-icon">💰</div>
+        <div class="card-value green" id="dashBalance">$1,000</div>
+        <div class="card-sub">Starting: $1,000</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Total ROI</div>
+        <div class="card-icon">📈</div>
+        <div class="card-value blue" id="dashROI">+0.0%</div>
+        <div class="card-sub">All time return</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Win Rate</div>
+        <div class="card-icon">🎯</div>
+        <div class="card-value purple" id="dashWinRate">—</div>
+        <div class="card-sub" id="dashWinCount">0 resolved bets</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Today P&amp;L</div>
+        <div class="card-icon">⚡</div>
+        <div class="card-value yellow" id="dashPnl">$0.00</div>
+        <div class="card-sub" id="dashDailySpent">$0 spent today</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Active Streak</div>
+        <div class="card-icon">🔥</div>
+        <div class="card-value" id="dashStreak">0W</div>
+        <div class="card-sub" id="dashStreakSub">Current run</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Predictions</div>
+        <div class="card-icon">🤖</div>
+        <div class="card-value" id="dashPredictions">0</div>
+        <div class="card-sub" id="dashPredSub">0 pending</div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="section">
+        <div class="section-title">📊 Bankroll Over Time</div>
+        <div class="chart-wrap">
+          <canvas id="balanceChart" class="chart-line"></canvas>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-title">📰 Recent Activity</div>
+        <div id="dashFeed">
+          <div class="feed-item">
+            <div class="feed-icon" style="background:rgba(0,212,255,.1)">🤖</div>
+            <div class="feed-content">
+              <div class="feed-title">Bot initialized</div>
+              <div class="feed-sub">Ready for predictions</div>
+            </div>
+            <div class="feed-time">just now</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid3">
+      <div class="section">
+        <div class="section-title">⚙️ Auto-Bet Config</div>
+        <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
+          <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Status</span><span id="cfgStatus" class="red">OFF</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Max Bet</span><span class="green" id="cfgMaxBet">$10</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Min Confidence</span><span class="blue" id="cfgMinConf">75%</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Daily Limit</span><span class="yellow" id="cfgDailyLimit">$50</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Daily Spent</span><span id="cfgDailySpent">$0</span></div>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-title">🌡️ Fear &amp; Greed</div>
+        <div class="ring-wrap">
+          <div class="ring">
+            <svg viewBox="0 0 120 120" width="120" height="120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="var(--bg4)" stroke-width="10"/>
+              <circle cx="60" cy="60" r="50" fill="none" stroke="var(--accent4)" stroke-width="10"
+                stroke-dasharray="314" stroke-dashoffset="157" id="fgiCircle" stroke-linecap="round"/>
+            </svg>
+            <div class="ring-val">
+              <div class="ring-num yellow" id="fgiVal">55</div>
+              <div class="ring-lbl">Greed</div>
+            </div>
+          </div>
+        </div>
+        <div style="text-align:center;font-size:12px;color:var(--text3)" id="fgiLabel">Greed — Moderately bullish</div>
+      </div>
+      <div class="section">
+        <div class="section-title">🔑 API Status</div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span>Anthropic</span><span id="apiAnthropicStatus" class="badge badge-pending">Not set</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><span>Kalshi</span><span id="apiKalshiStatus" class="badge badge-pending">Not set</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><span>The Odds API</span><span id="apiOddsStatus" class="badge badge-pending">Not set</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><span>Manifold</span><span id="apiManifoldStatus" class="badge badge-pending">Not set</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><span>CoinGecko</span><span id="apicgStatus" class="badge badge-won">Active</span></div>
+          <div style="margin-top:6px"><button class="btn btn-outline btn-sm" onclick="goTo('settings')">⚙️ Configure APIs</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       PAGE 2: MARKETS
+  ══════════════════════════════════════════ -->
+  <div class="page" id="page-markets">
+    <div class="page-header">
+      <h1>Markets</h1>
+      <p>Browse live prediction markets across all platforms</p>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:20px;flex-wrap:wrap">
+      <div class="tabs" style="margin-bottom:0">
+        <div class="tab active" onclick="filterMarkets('all',this)">All</div>
+        <div class="tab" onclick="filterMarkets('sports',this)">⚽ Sports</div>
+        <div class="tab" onclick="filterMarkets('crypto',this)">₿ Crypto</div>
+        <div class="tab" onclick="filterMarkets('politics',this)">🗳️ Politics</div>
+        <div class="tab" onclick="filterMarkets('manifold',this)">⚖️ Manifold</div>
+      </div>
+      <select class="input" style="width:auto;padding:8px 14px" id="marketSort" onchange="sortMarkets()">
+        <option value="volume">Sort: Volume</option>
+        <option value="prob">Sort: Probability</option>
+        <option value="end">Sort: End Date</option>
+      </select>
+      <button class="btn btn-primary btn-sm" onclick="refreshMarkets()">↻ Refresh</button>
+    </div>
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input class="search-input" placeholder="Search markets..." oninput="searchMarkets(this.value)" id="marketSearch">
+    </div>
+    <div class="market-grid" id="marketGrid"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       PAGE 3: ANALYSIS
+  ══════════════════════════════════════════ -->
+  <div class="page" id="page-analysis">
+    <div class="page-header">
+      <h1>Analysis</h1>
+      <p>4-agent AI debate: Bull · Bear · Contrarian · Arbitrator</p>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🔍 Market to Analyze</div>
+      <div class="input-row">
+        <input class="input" id="analysisQuery" placeholder="Paste any question e.g. 'Will BTC hit $150k before July 2025?'" />
+        <button class="btn btn-primary" onclick="runAnalysis()">
+          <span id="analyzeBtn">⚡ Analyze</span>
+        </button>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap" id="quickMarkets">
+        <button class="btn btn-outline btn-sm" onclick="quickAnalyze('Will Bitcoin reach $120k in 2025?')">₿ BTC $120k</button>
+        <button class="btn btn-outline btn-sm" onclick="quickAnalyze('Will the Fed cut rates in Q2 2025?')">🏦 Fed Cuts</button>
+        <button class="btn btn-outline btn-sm" onclick="quickAnalyze('Will Manchester City win the Premier League 2024/25?')">⚽ Man City</button>
+        <button class="btn btn-outline btn-sm" onclick="quickAnalyze('Will Ethereum flip Bitcoin market cap in 2025?')">◆ ETH Flip</button>
+      </div>
+    </div>
+
+    <div id="analysisRunning" style="display:none">
+      <div class="agent-row">
+        <div class="agent-card" id="agentBull">
+          <div class="agent-icon">📈</div>
+          <div class="agent-name">BULL</div>
+          <div class="agent-status" id="bullStatus">Waiting...</div>
+        </div>
+        <div class="agent-card" id="agentBear">
+          <div class="agent-icon">📉</div>
+          <div class="agent-name">BEAR</div>
+          <div class="agent-status" id="bearStatus">Waiting...</div>
+        </div>
+        <div class="agent-card" id="agentContra">
+          <div class="agent-icon">🔮</div>
+          <div class="agent-name">CONTRARIAN</div>
+          <div class="agent-status" id="contraStatus">Waiting...</div>
+        </div>
+        <div class="agent-card" id="agentArb">
+          <div class="agent-icon">⚖️</div>
+          <div class="agent-name">ARBITRATOR</div>
+          <div class="agent-status" id="arbStatus">Waiting...</div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:center;padding:20px">
+        <div class="spinner"></div>
+        <span style="margin-left:12px;color:var(--text2);font-size:14px" id="analysisMsg">Fetching news...</span>
+      </div>
+    </div>
+
+    <div id="analysisResult" style="display:none">
+      <div class="verdict-card">
+        <div class="verdict-label">FINAL VERDICT</div>
+        <div class="verdict-big" id="verdictBig">BUY</div>
+        <div style="font-size:14px;color:var(--text2);margin-top:8px" id="verdictPred"></div>
+      </div>
+
+      <div class="grid2">
+        <div class="section">
+          <div class="section-title">📊 Confidence &amp; Probability</div>
+          <div style="margin-bottom:16px">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:12px">
+              <span style="color:var(--text3)">AI Confidence</span>
+              <span id="resConf" class="blue">—</span>
+            </div>
+            <div class="conf-track" style="width:100%;height:10px">
+              <div class="conf-fill" id="resConfBar" style="width:0%"></div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
+            <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Probability</span><span id="resProbability" class="blue">—</span></div>
+            <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Market Edge</span><span id="resEdge" class="green">—</span></div>
+            <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Risk Level</span><span id="resRisk">—</span></div>
+            <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Kelly Stake</span><span id="resKelly" class="yellow">—</span></div>
+            <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">News Impact</span><span id="resNews">—</span></div>
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-title">🧠 AI Reasoning</div>
+          <p style="font-size:13px;color:var(--text2);line-height:1.6" id="resReasoning">—</p>
+          <div style="margin-top:14px">
+            <div style="font-size:11px;font-weight:700;color:var(--text3);margin-bottom:8px;letter-spacing:.06em">🔮 CONTRARIAN INSIGHT</div>
+            <p style="font-size:12px;color:var(--accent2);line-height:1.5;font-style:italic" id="resContrarian">—</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="section">
+          <div class="section-title">📈 Bull Arguments</div>
+          <ul id="resBull" style="list-style:none;display:flex;flex-direction:column;gap:8px"></ul>
+        </div>
+        <div class="section">
+          <div class="section-title">📉 Bear Arguments</div>
+          <ul id="resBear" style="list-style:none;display:flex;flex-direction:column;gap:8px"></ul>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">📰 News Headlines Used</div>
+        <div id="resNews2" style="display:flex;flex-direction:column;gap:6px"></div>
+      </div>
+
+      <div style="display:flex;gap:12px;margin-top:4px">
+        <button class="btn btn-success" onclick="placeBet()">✅ Place Bet</button>
+        <button class="btn btn-outline" onclick="saveAnalysis()">💾 Save</button>
+        <button class="btn btn-outline" onclick="resetAnalysis()">↺ New Analysis</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       PAGE 4: ARBITRAGE
+  ══════════════════════════════════════════ -->
+  <div class="page" id="page-arbitrage">
+    <div class="page-header">
+      <h1>Arbitrage</h1>
+      <p>Price discrepancies across Kalshi · Polymarket · Manifold — manual review only</p>
+    </div>
+
+    <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;align-items:center">
+      <div class="tabs" style="margin-bottom:0">
+        <div class="tab active" onclick="filterArb('all',this)">All</div>
+        <div class="tab" onclick="filterArb('combined',this)">YES+NO &lt; $1</div>
+        <div class="tab" onclick="filterArb('cross',this)">Cross-Platform</div>
+        <div class="tab" onclick="filterArb('spread',this)">Spread</div>
+      </div>
+      <button class="btn btn-primary btn-sm" onclick="refreshArbitrage()">↻ Scan Now</button>
+      <div style="margin-left:auto;font-size:12px;color:var(--text3)">Last scan: <span id="lastScanTime">—</span></div>
+    </div>
+
+    <div class="cards" style="grid-template-columns:repeat(4,1fr)">
+      <div class="card">
+        <div class="card-label">Opportunities</div>
+        <div class="card-value blue" id="arbTotal">0</div>
+        <div class="card-sub">Found this scan</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Avg Edge</div>
+        <div class="card-value green" id="arbAvgEdge">0%</div>
+        <div class="card-sub">Above market</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Best Spread</div>
+        <div class="card-value yellow" id="arbBestSpread">0¢</div>
+        <div class="card-sub">Highest gap found</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Markets Scanned</div>
+        <div class="card-value" id="arbScanned">0</div>
+        <div class="card-sub">This session</div>
+      </div>
+    </div>
+
+    <div id="arbList"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       PAGE 5: LIVE FEED
+  ══════════════════════════════════════════ -->
+  <div class="page" id="page-feed">
+    <div class="page-header">
+      <h1>Live Feed</h1>
+      <p>Real-time stream of scans, predictions, bets and news</p>
+    </div>
+
+    <div style="display:flex;gap:12px;margin-bottom:20px;align-items:center">
+      <div class="tabs" style="margin-bottom:0">
+        <div class="tab active" onclick="filterFeed('all',this)">All</div>
+        <div class="tab" onclick="filterFeed('prediction',this)">🤖 Predictions</div>
+        <div class="tab" onclick="filterFeed('bet',this)">💰 Bets</div>
+        <div class="tab" onclick="filterFeed('news',this)">📰 News</div>
+        <div class="tab" onclick="filterFeed('scan',this)">🔍 Scans</div>
+      </div>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
+        <div class="pulse"></div>
+        <span style="font-size:12px;color:var(--accent3)">LIVE</span>
+      </div>
+    </div>
+
+    <div class="section" style="max-height:600px;overflow-y:auto" id="feedList">
+      <div class="feed-item">
+        <div class="feed-icon" style="background:rgba(0,212,255,.1)">🔍</div>
+        <div class="feed-content"><div class="feed-title">Auto-scan initialized</div><div class="feed-sub">Monitoring Polymarket · Kalshi · Manifold</div></div>
+        <div class="feed-time">just now</div>
+      </div>
+      <div class="feed-item">
+        <div class="feed-icon" style="background:rgba(16,185,129,.1)">🤖</div>
+        <div class="feed-content"><div class="feed-title">AI agents ready</div><div class="feed-sub">Bull · Bear · Contrarian · Arbitrator online</div></div>
+        <div class="feed-time">just now</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       PAGE 6: BETS
+  ══════════════════════════════════════════ -->
+  <div class="page" id="page-bets">
+    <div class="page-header">
+      <h1>Bet History</h1>
+      <p>All predictions placed, track and resolve outcomes</p>
+    </div>
+
+    <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;align-items:center">
+      <div class="tabs" style="margin-bottom:0">
+        <div class="tab active" onclick="filterBets('all',this)">All</div>
+        <div class="tab" onclick="filterBets('pending',this)">⏳ Pending</div>
+        <div class="tab" onclick="filterBets('won',this)">✅ Won</div>
+        <div class="tab" onclick="filterBets('lost',this)">❌ Lost</div>
+      </div>
+      <select class="input" style="width:auto;padding:8px 14px" onchange="filterBetType(this.value)">
+        <option value="all">All Types</option>
+        <option value="sports">Sports</option>
+        <option value="crypto">Crypto</option>
+        <option value="politics">Politics</option>
+        <option value="manifold">Manifold</option>
+      </select>
+      <button class="btn btn-outline btn-sm" onclick="exportBets()">📥 Export CSV</button>
+    </div>
+
+    <div class="cards" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
+      <div class="card"><div class="card-label">Total Bets</div><div class="card-value" id="betsTotal">0</div></div>
+      <div class="card"><div class="card-label">Total Staked</div><div class="card-value yellow" id="betsStaked">$0</div></div>
+      <div class="card"><div class="card-label">Total P&amp;L</div><div class="card-value green" id="betsPnl">$0</div></div>
+      <div class="card"><div class="card-label">Avg Confidence</div><div class="card-value blue" id="betsAvgConf">—</div></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Market</th>
+            <th>Type</th>
+            <th>Amount</th>
+            <th>Confidence</th>
+            <th>Verdict</th>
+            <th>Kelly</th>
+            <th>Status</th>
+            <th>P&amp;L</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="betsTable">
+          <tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text3)">No bets yet. Run an analysis to get started.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       PAGE 7: BANKROLL
+  ══════════════════════════════════════════ -->
+  <div class="page" id="page-bankroll">
+    <div class="page-header">
+      <h1>Bankroll</h1>
+      <p>Balance tracker, Kelly calculator &amp; risk management</p>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-label">Current Balance</div>
+        <div class="card-icon">💎</div>
+        <div class="card-value green" id="brBalance">$1,000</div>
+        <div class="card-sub" id="brROI">ROI: +0.0%</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Total Profit</div>
+        <div class="card-icon">📊</div>
+        <div class="card-value" id="brProfit">$0.00</div>
+        <div class="card-sub" id="brBets">0 bets placed</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Win Streak</div>
+        <div class="card-icon">🔥</div>
+        <div class="card-value green" id="brStreak">0</div>
+        <div class="card-sub">Consecutive wins</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Losing Streak</div>
+        <div class="card-icon">❄️</div>
+        <div class="card-value red" id="brLoss">0</div>
+        <div class="card-sub">Auto-pauses at 5</div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="section">
+        <div class="section-title">📈 Balance Over Time</div>
+        <div class="chart-wrap">
+          <canvas id="bankrollChart"></canvas>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">🔢 Kelly Criterion Calculator</div>
+        <div class="input-group">
+          <label class="input-label">Your AI Probability (%)</label>
+          <input class="input" type="number" id="kellyProb" placeholder="e.g. 68" oninput="calcKelly()">
+        </div>
+        <div class="input-group">
+          <label class="input-label">Best Available Odds (Decimal)</label>
+          <input class="input" type="number" id="kellyOdds" placeholder="e.g. 1.85" oninput="calcKelly()" step="0.01">
+        </div>
+        <div class="kelly-result">
+          <div class="kelly-amount" id="kellyAmount">$0</div>
+          <div class="kelly-label">Optimal Kelly Stake</div>
+          <div style="font-size:11px;color:var(--text3);margin-top:4px" id="kellyFraction">Half-Kelly: 0.0% of bankroll</div>
+        </div>
+        <div style="font-size:11px;color:var(--text3);margin-top:12px;line-height:1.6">
+          Half-Kelly formula: f* = (bp - q) / b / 2<br>
+          Only bet when edge &gt; 3% above market implied probability.
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">⚙️ Betting Controls</div>
+      <div class="grid3" style="margin-bottom:16px">
+        <div class="input-group" style="margin-bottom:0">
+          <label class="input-label">Max Bet ($)</label>
+          <input class="input" type="number" id="ctrlMaxBet" placeholder="10">
+        </div>
+        <div class="input-group" style="margin-bottom:0">
+          <label class="input-label">Daily Limit ($)</label>
+          <input class="input" type="number" id="ctrlDailyLimit" placeholder="50">
+        </div>
+        <div class="input-group" style="margin-bottom:0">
+          <label class="input-label">Min Confidence (%)</label>
+          <input class="input" type="number" id="ctrlMinConf" placeholder="75">
+        </div>
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="saveControls()">💾 Save Settings</button>
+        <button class="btn btn-danger" onclick="pauseBetting()" id="pauseBtn">⏸ Pause Betting</button>
+        <button class="btn btn-success" onclick="resumeBetting()" id="resumeBtn" style="display:none">▶ Resume Betting</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       PAGE 8: AI MEMORY
+  ══════════════════════════════════════════ -->
+  <div class="page" id="page-memory">
+    <div class="page-header">
+      <h1>AI Memory</h1>
+      <p>Learning stats, confidence calibration &amp; prediction accuracy</p>
+    </div>
+
+    <div class="cards">
+      <div class="card"><div class="card-label">Total Predictions</div><div class="card-value" id="memTotal">0</div></div>
+      <div class="card"><div class="card-label">Resolved</div><div class="card-value blue" id="memResolved">0</div></div>
+      <div class="card"><div class="card-label">Pending</div><div class="card-value yellow" id="memPending">0</div></div>
+      <div class="card"><div class="card-label">AI Win Rate</div><div class="card-value green" id="memWinRate">—</div></div>
+    </div>
+
+    <div class="grid2">
+      <div class="section">
+        <div class="section-title">🎯 Confidence Calibration</div>
+        <p style="font-size:12px;color:var(--text3);margin-bottom:14px">When the AI is X% confident, how often is it actually right?</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Confidence Band</th><th>Predictions</th><th>Actual Accuracy</th><th>Calibration</th></tr></thead>
+            <tbody id="calTable">
+              <tr><td colspan="4" style="text-align:center;padding:24px;color:var(--text3)">Resolve predictions to build calibration data</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">📊 Win Rate by Market Type</div>
+        <div id="typeStats">
+          <div class="empty"><div class="empty-icon">🧠</div><div class="empty-text">No resolved predictions yet</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">⏳ Pending Predictions — Click to Resolve</div>
+      <div id="pendingList">
+        <div class="empty"><div class="empty-icon">✅</div><div class="empty-text">No pending predictions</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       PAGE 9: SETTINGS
+  ══════════════════════════════════════════ -->
+  <div class="page" id="page-settings">
+    <div class="page-header">
+      <h1>Settings</h1>
+      <p>Configure API keys and platform preferences</p>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🔑 API Keys — Paste and Save</div>
+      <p style="font-size:12px;color:var(--text3);margin-bottom:16px">Keys are stored securely in your server environment. Never shared or logged.</p>
+
+      <div class="api-row">
+        <div class="api-icon">🤖</div>
+        <div class="api-info">
+          <div class="api-name">Anthropic (Claude) <span style="color:var(--red);font-size:10px">REQUIRED</span></div>
+          <div class="api-desc">Powers all 4 AI agents — console.anthropic.com</div>
+        </div>
+        <input class="api-input" type="password" id="keyAnthropic" placeholder="sk-ant-..." oninput="markDirty('Anthropic')">
+        <div class="api-status" id="statusAnthropic"></div>
+      </div>
+
+      <div class="api-row">
+        <div class="api-icon">📊</div>
+        <div class="api-info">
+          <div class="api-name">Kalshi API Key <span style="color:var(--red);font-size:10px">REQUIRED</span></div>
+          <div class="api-desc">Auto-execution of real trades — kalshi.com → Settings → API</div>
+        </div>
+        <input class="api-input" type="password" id="keyKalshi" placeholder="API Key ID..." oninput="markDirty('Kalshi')">
+        <div class="api-status" id="statusKalshi"></div>
+      </div>
+
+      <div class="api-row">
+        <div class="api-icon">🔐</div>
+        <div class="api-info">
+          <div class="api-name">Kalshi Secret Key</div>
+          <div class="api-desc">Private key for signing Kalshi trade requests</div>
+        </div>
+        <input class="api-input" type="password" id="keyKalshiSecret" placeholder="Private key..." oninput="markDirty('KalshiSecret')">
+        <div class="api-status" id="statusKalshiSecret"></div>
+      </div>
+
+      <div class="api-row">
+        <div class="api-icon">⚽</div>
+        <div class="api-info">
+          <div class="api-name">The Odds API</div>
+          <div class="api-desc">Live sports odds from 40+ bookmakers — the-odds-api.com</div>
+        </div>
+        <input class="api-input" type="password" id="keyOdds" placeholder="API key..." oninput="markDirty('Odds')">
+        <div class="api-status" id="statusOdds"></div>
+      </div>
+
+      <div class="api-row">
+        <div class="api-icon">⚖️</div>
+        <div class="api-info">
+          <div class="api-name">Manifold Markets</div>
+          <div class="api-desc">Free prediction market, instant auto-bets — manifold.markets/profile</div>
+        </div>
+        <input class="api-input" type="password" id="keyManifold" placeholder="API key..." oninput="markDirty('Manifold')">
+        <div class="api-status" id="statusManifold"></div>
+      </div>
+
+      <div class="api-row">
+        <div class="api-icon">🦎</div>
+        <div class="api-info">
+          <div class="api-name">CoinGecko API</div>
+          <div class="api-desc">Crypto prices &amp; market data — coingecko.com/api (free tier)</div>
+        </div>
+        <input class="api-input" type="password" id="keyCG" placeholder="CG-..." oninput="markDirty('CG')">
+        <div class="api-status" id="statusCG"></div>
+      </div>
+
+      <div style="margin-top:16px;display:flex;gap:12px">
+        <button class="btn btn-primary" onclick="saveAllKeys()">💾 Save All Keys</button>
+        <button class="btn btn-outline" onclick="clearAllKeys()">🗑 Clear All</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">⚙️ Auto-Bet Settings</div>
+      <div class="grid2">
+        <div>
+          <div class="input-group">
+            <label class="input-label">Max Bet per Trade ($)</label>
+            <input class="input" type="number" id="setMaxBet" placeholder="10">
+          </div>
+          <div class="input-group">
+            <label class="input-label">Minimum Confidence Threshold (%)</label>
+            <input class="input" type="number" id="setMinConf" placeholder="75">
+          </div>
+        </div>
+        <div>
+          <div class="input-group">
+            <label class="input-label">Daily Betting Limit ($)</label>
+            <input class="input" type="number" id="setDailyLimit" placeholder="50">
+          </div>
+          <div class="input-group">
+            <label class="input-label">Starting Bankroll ($)</label>
+            <input class="input" type="number" id="setStartBankroll" placeholder="1000">
+          </div>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="saveBetSettings()">💾 Save Settings</button>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🎛️ Market Toggles</div>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><div style="font-size:13px;font-weight:600">⚽ Sports Markets</div><div style="font-size:11px;color:var(--text3)">EPL, NBA, NFL, MLB via The Odds API</div></div>
+          <div class="toggle-dot on" id="toggleSports" onclick="this.classList.toggle('on')"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><div style="font-size:13px;font-weight:600">₿ Crypto Markets</div><div style="font-size:11px;color:var(--text3)">BTC, ETH, SOL via CoinGecko</div></div>
+          <div class="toggle-dot on" id="toggleCrypto" onclick="this.classList.toggle('on')"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><div style="font-size:13px;font-weight:600">🗳️ Polymarket</div><div style="font-size:11px;color:var(--text3)">Politics and event markets</div></div>
+          <div class="toggle-dot on" id="togglePoly" onclick="this.classList.toggle('on')"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><div style="font-size:13px;font-weight:600">⚖️ Manifold Markets</div><div style="font-size:11px;color:var(--text3)">Free market, instant auto-execution</div></div>
+          <div class="toggle-dot on" id="toggleManifold" onclick="this.classList.toggle('on')"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><div style="font-size:13px;font-weight:600">📊 Kalshi</div><div style="font-size:11px;color:var(--text3)">CFTC-regulated, real USD auto-execution</div></div>
+          <div class="toggle-dot on" id="toggleKalshi" onclick="this.classList.toggle('on')"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">🚀 Deployment — Render.com</div>
+      <div style="background:var(--bg3);border-radius:10px;padding:16px;font-family:var(--mono);font-size:12px;color:var(--text2);line-height:2">
+        1. Push this project to GitHub<br>
+        2. Go to render.com → New Web Service → Connect GitHub repo<br>
+        3. Build command: <span style="color:var(--accent)">npm install</span><br>
+        4. Start command: <span style="color:var(--accent)">npm start</span><br>
+        5. Add all API keys under Environment Variables<br>
+        6. Add site to UptimeRobot (free) to keep it awake 24/7<br>
+        <span style="color:var(--accent3)">✓ Free tier · Auto-deploys on every GitHub push</span>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+</div><!-- /app -->
+
+<!-- NOTIFICATION -->
+<div class="notif" id="notif"></div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────────────────────
+const state = {
+  page: 'dashboard',
+  autoBet: false,
+  balance: 1000,
+  markets: [],
+  bets: [],
+  feed: [],
+  settings: {},
+};
+
+// ── NAVIGATION ────────────────────────────────────────────────────────────────
+const pageTitles = {
+  dashboard:'Dashboard', markets:'Markets', analysis:'Analysis',
+  arbitrage:'Arbitrage', feed:'Live Feed', bets:'Bets',
+  bankroll:'Bankroll', memory:'AI Memory', settings:'Settings'
+};
+
+function goTo(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if(n.getAttribute('onclick') && n.getAttribute('onclick').includes("'"+page+"'")) n.classList.add('active');
+  });
+  document.getElementById('pageTitle').textContent = pageTitles[page];
+  state.page = page;
+  if(page==='markets') loadMarkets();
+  if(page==='arbitrage') loadArbitrage();
+  if(page==='bankroll') drawBankrollChart();
+  if(page==='memory') loadMemory();
+  if(page==='bets') loadBets();
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('collapsed');
+}
+
+// ── AUTO-BET TOGGLE ───────────────────────────────────────────────────────────
+function toggleAutobet() {
+  state.autoBet = !state.autoBet;
+  const dot = document.getElementById('autobetDot');
+  const status = document.getElementById('autobetStatus');
+  const cfgStatus = document.getElementById('cfgStatus');
+  dot.classList.toggle('on', state.autoBet);
+  status.textContent = state.autoBet ? 'ON' : 'OFF';
+  cfgStatus.textContent = state.autoBet ? 'ON' : 'OFF';
+  cfgStatus.className = state.autoBet ? 'green' : 'red';
+  notify(state.autoBet ? '✅ Auto-bet enabled' : '⏸ Auto-bet disabled', state.autoBet ? 'success':'');
+  fetch('/api/settings/autobet', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({enabled:state.autoBet})}).catch(()=>{});
+}
+
+// ── NOTIFY ────────────────────────────────────────────────────────────────────
+let notifTimer;
+function notify(msg, type='') {
+  const n = document.getElementById('notif');
+  n.textContent = msg;
+  n.className = 'notif show ' + type;
+  clearTimeout(notifTimer);
+  notifTimer = setTimeout(()=>n.classList.remove('show'), 3000);
+}
+
+// ── MARKETS PAGE ──────────────────────────────────────────────────────────────
+const mockMarkets = [
+  {id:'m1',type:'crypto',question:'Will Bitcoin exceed $120,000 before July 2025?',prob:62,volume:'$2.1M',end:'Jun 30',platform:'Polymarket'},
+  {id:'m2',type:'sports',question:'Will Manchester City win the Premier League 2024/25?',prob:45,volume:'$850K',end:'May 25',platform:'Kalshi'},
+  {id:'m3',type:'politics',question:'Will the Fed cut interest rates in Q2 2025?',prob:71,volume:'$1.4M',end:'Jun 30',platform:'Polymarket'},
+  {id:'m4',type:'crypto',question:'Will Ethereum flip Bitcoin market cap in 2025?',prob:12,volume:'$950K',end:'Dec 31',platform:'Manifold'},
+  {id:'m5',type:'sports',question:'Will the LA Lakers make the NBA Playoffs 2025?',prob:78,volume:'$420K',end:'Apr 20',platform:'Kalshi'},
+  {id:'m6',type:'politics',question:'Will there be a US recession in 2025?',prob:28,volume:'$3.2M',end:'Dec 31',platform:'Polymarket'},
+  {id:'m7',type:'crypto',question:'Will SOL reach $500 before end of 2025?',prob:38,volume:'$680K',end:'Dec 31',platform:'Manifold'},
+  {id:'m8',type:'sports',question:'Will Real Madrid win Champions League 2025?',prob:22,volume:'$1.1M',end:'May 31',platform:'Kalshi'},
+  {id:'m9',type:'politics',question:'Will OpenAI release GPT-5 in 2025?',prob:83,volume:'$540K',end:'Dec 31',platform:'Manifold'},
+];
+
+let currentMarkets = [...mockMarkets];
+let activeFilter = 'all';
+
+function loadMarkets() {
+  renderMarkets(currentMarkets);
+}
+
+function renderMarkets(markets) {
+  const grid = document.getElementById('marketGrid');
+  if(!markets.length) { grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="empty-icon">🔍</div><div class="empty-text">No markets found</div></div>'; return; }
+  grid.innerHTML = markets.map(m => `
+    <div class="market-card" onclick="analyzeMarket('${m.question}')">
+      <div class="market-card-top">
+        <div class="market-card-q">${m.question}</div>
+        <div class="market-prob">${m.prob}%</div>
+      </div>
+      <div class="market-bar"><div class="market-bar-fill" style="width:${m.prob}%"></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="market-meta"><span>${m.volume}</span><span>·</span><span>Ends ${m.end}</span><span>·</span><span>${m.platform}</span></div>
+        <span class="badge badge-${m.type}">${m.type}</span>
+      </div>
+    </div>`).join('');
+}
+
+function filterMarkets(type, el) {
+  document.querySelectorAll('#page-markets .tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  activeFilter = type;
+  const filtered = type==='all' ? mockMarkets : mockMarkets.filter(m=>m.type===type);
+  currentMarkets = filtered;
+  renderMarkets(filtered);
+}
+
+function searchMarkets(q) {
+  const base = activeFilter==='all' ? mockMarkets : mockMarkets.filter(m=>m.type===activeFilter);
+  renderMarkets(q ? base.filter(m=>m.question.toLowerCase().includes(q.toLowerCase())) : base);
+}
+
+function sortMarkets() {
+  const s = document.getElementById('marketSort').value;
+  const sorted = [...currentMarkets].sort((a,b) => {
+    if(s==='prob') return b.prob-a.prob;
+    if(s==='volume') return parseFloat(b.volume.replace(/[^0-9.]/g,''))-parseFloat(a.volume.replace(/[^0-9.]/g,''));
+    return 0;
+  });
+  renderMarkets(sorted);
+}
+
+function refreshMarkets() { notify('🔄 Refreshing markets...'); setTimeout(()=>{loadMarkets();notify('✅ Markets updated','success');},1200); }
+
+function analyzeMarket(question) {
+  goTo('analysis');
+  document.getElementById('analysisQuery').value = question;
+}
+
+// ── ANALYSIS PAGE ─────────────────────────────────────────────────────────────
+let analysisData = null;
+
+function quickAnalyze(q) { document.getElementById('analysisQuery').value=q; runAnalysis(); }
+
+function runAnalysis() {
+  const q = document.getElementById('analysisQuery').value.trim();
+  if(!q) { notify('⚠️ Enter a question first','error'); return; }
+  document.getElementById('analysisRunning').style.display='block';
+  document.getElementById('analysisResult').style.display='none';
+  document.getElementById('analyzeBtn').textContent='⏳ Running...';
+  const agents = ['Bull','Bear','Contra','Arb'];
+  const msgs = ['Fetching latest news...','Running Bull agent...','Running Bear agent...','Running Contrarian...','Arbitrator synthesizing...','Building final verdict...'];
+  let step=0;
+  const cards = {Bull:'agentBull',Bear:'agentBear',Contra:'agentContra',Arb:'agentArb'};
+  const statuses = {Bull:'bullStatus',Bear:'bearStatus',Contra:'contraStatus',Arb:'arbStatus'};
+  const timer = setInterval(()=>{
+    document.getElementById('analysisMsg').textContent = msgs[Math.min(step,msgs.length-1)];
+    if(step===1) {document.getElementById('agentBull').classList.add('running');document.getElementById('bullStatus').textContent='Analyzing...';}
+    if(step===2) {document.getElementById('agentBear').classList.add('running');document.getElementById('bearStatus').textContent='Analyzing...';}
+    if(step===3) {
+      document.getElementById('agentBull').classList.remove('running');document.getElementById('agentBull').classList.add('done');document.getElementById('bullStatus').textContent='✓ Done';
+      document.getElementById('agentBear').classList.remove('running');document.getElementById('agentBear').classList.add('done');document.getElementById('bearStatus').textContent='✓ Done';
+      document.getElementById('agentContra').classList.add('running');document.getElementById('contraStatus').textContent='Analyzing...';
+    }
+    if(step===4) {
+      document.getElementById('agentContra').classList.remove('running');document.getElementById('agentContra').classList.add('done');document.getElementById('contraStatus').textContent='✓ Done';
+      document.getElementById('agentArb').classList.add('running');document.getElementById('arbStatus').textContent='Synthesizing...';
+    }
+    if(step>=5) {
+      clearInterval(timer);
+      document.getElementById('agentArb').classList.remove('running');document.getElementById('agentArb').classList.add('done');document.getElementById('arbStatus').textContent='✓ Done';
+      // Show mock result
+      showAnalysisResult({
+        finalPrediction:'YES — Price will increase',
+        verdict:'BUY',
+        confidence:78,
+        calibratedConfidence:74,
+        probability:65,
+        marketEdge:'+11%',
+        riskLevel:'medium',
+        suggestedStake:22,
+        newsImpact:'positive',
+        reasoning:'Strong institutional buying pressure combined with improving macro conditions. On-chain data shows accumulation patterns consistent with previous bull runs. The contrarian case raises valid concerns about overextension.',
+        contrarianInsight:'Retail sentiment is overly bullish which historically precedes short-term corrections. Smart money may be distributing here.',
+        bullPoints:['Institutional accumulation at support','Improving macro backdrop','Technical breakout confirmed'],
+        bearPoints:['RSI approaching overbought territory','Retail FOMO historically a sell signal','Regulatory uncertainty remains'],
+        keyFactors:['Fed rate decision upcoming','ETF inflows accelerating','On-chain HODLer behavior'],
+        headlines:['Bitcoin ETF sees record $500M inflows this week','Fed signals potential rate pause in March','On-chain data shows long-term holder accumulation']
+      });
+    }
+    step++;
+  },900);
+}
+
+function showAnalysisResult(r) {
+  analysisData = r;
+  document.getElementById('analysisRunning').style.display='none';
+  document.getElementById('analysisResult').style.display='block';
+  document.getElementById('analyzeBtn').textContent='⚡ Analyze';
+  const vBig = document.getElementById('verdictBig');
+  vBig.textContent = r.verdict;
+  vBig.className = 'verdict-big verdict-'+r.verdict.toLowerCase();
+  document.getElementById('verdictPred').textContent = r.finalPrediction;
+  const conf = r.calibratedConfidence||r.confidence;
+  document.getElementById('resConf').textContent = conf+'% (calibrated)';
+  document.getElementById('resConfBar').style.width = conf+'%';
+  document.getElementById('resProbability').textContent = (r.probability||conf)+'%';
+  document.getElementById('resEdge').textContent = r.marketEdge||'N/A';
+  document.getElementById('resRisk').textContent = r.riskLevel||'N/A';
+  document.getElementById('resKelly').textContent = (r.suggestedStake||0)+'% of bankroll';
+  document.getElementById('resNews').textContent = r.newsImpact||'N/A';
+  document.getElementById('resReasoning').textContent = r.reasoning||'';
+  document.getElementById('resContrarian').textContent = r.contrarianInsight||'';
+  document.getElementById('resBull').innerHTML = (r.bullPoints||[]).map(p=>`<li style="display:flex;gap:8px;font-size:13px;color:var(--text2)"><span class="green">▲</span>${p}</li>`).join('');
+  document.getElementById('resBear').innerHTML = (r.bearPoints||[]).map(p=>`<li style="display:flex;gap:8px;font-size:13px;color:var(--text2)"><span class="red">▼</span>${p}</li>`).join('');
+  document.getElementById('resNews2').innerHTML = (r.headlines||[]).map(h=>`<div style="display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--text2);padding:6px 0;border-bottom:1px solid var(--border)"><span>📰</span>${h}</div>`).join('');
+  addFeedItem('prediction','🤖',`AI predicts ${r.verdict}`,`Confidence: ${conf}% · Edge: ${r.marketEdge||'N/A'}`);
+}
+
+function resetAnalysis() {
+  document.getElementById('analysisResult').style.display='none';
+  document.getElementById('analysisQuery').value='';
+  document.querySelectorAll('.agent-card').forEach(c=>{c.classList.remove('running','done');});
+  document.getElementById('bullStatus').textContent='Waiting...';
+  document.getElementById('bearStatus').textContent='Waiting...';
+  document.getElementById('contraStatus').textContent='Waiting...';
+  document.getElementById('arbStatus').textContent='Waiting...';
+}
+
+function placeBet() { notify('✅ Bet logged! Resolve the outcome in AI Memory when it settles.','success'); addFeedItem('bet','💰','Bet placed','Manual bet logged for tracking'); }
+function saveAnalysis() { notify('💾 Analysis saved to memory','success'); }
+
+// ── ARBITRAGE PAGE ────────────────────────────────────────────────────────────
+const mockArb = [
+  {type:'cross',question:'Will BTC exceed $100k this week?',platforms:{Kalshi:{yes:0.62,no:0.38},Polymarket:{yes:0.55,no:0.45},Manifold:{yes:0.58,no:0.42}},edge:7,combined:1.0},
+  {type:'combined',question:'Will Fed cut rates in March?',platforms:{Polymarket:{yes:0.71,no:0.26}},edge:3,combined:0.97,note:'YES+NO = $0.97 — Buy both sides for $0.03 profit'},
+  {type:'spread',question:'Will ETH reach $5k in 2025?',platforms:{Kalshi:{yes:0.41,no:0.55},Polymarket:{yes:0.44,no:0.52}},edge:4,combined:1.0},
+];
+
+function loadArbitrage() {
+  document.getElementById('arbTotal').textContent = mockArb.length;
+  document.getElementById('arbAvgEdge').textContent = '4.7%';
+  document.getElementById('arbBestSpread').textContent = '7¢';
+  document.getElementById('arbScanned').textContent = '247';
+  document.getElementById('lastScanTime').textContent = new Date().toLocaleTimeString();
+  renderArbitrage(mockArb);
+}
+
+function renderArbitrage(list) {
+  document.getElementById('arbList').innerHTML = list.map(a=>`
+    <div class="arb-card ${a.edge>5?'value':''}">
+      <div class="arb-header">
+        <div class="arb-question">${a.question}</div>
+        <div>
+          <div class="arb-edge ${a.edge>5?'green':'yellow'}">+${a.edge}% edge</div>
+          <div style="font-size:10px;color:var(--text3);text-align:right;margin-top:2px">${a.type.toUpperCase()}</div>
+        </div>
+      </div>
+      ${a.note?`<div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--accent3);margin-bottom:12px">💡 ${a.note}</div>`:''}
+      <div class="arb-row">
+        ${Object.entries(a.platforms).map(([name,data])=>`
+          <div class="arb-platform">
+            <div class="arb-platform-name">${name}</div>
+            <div class="arb-platform-yes">${(data.yes*100).toFixed(0)}¢ YES</div>
+            <div class="arb-platform-no">${(data.no*100).toFixed(0)}¢ NO</div>
+          </div>`).join('')}
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px">
+        <button class="btn btn-success btn-sm" onclick="notify('✅ Opportunity flagged for review','success')">🔖 Flag</button>
+        <button class="btn btn-outline btn-sm" onclick="analyzeMarket('${a.question}')">🤖 Analyze</button>
+        <span style="margin-left:auto;font-size:11px;color:var(--text3);align-self:center">Manual execution only</span>
+      </div>
+    </div>`).join('');
+}
+
+function refreshArbitrage() {
+  notify('🔍 Scanning markets...','');
+  setTimeout(()=>{loadArbitrage();notify('✅ Scan complete — 3 opportunities found','success');},1500);
+}
+
+function filterArb(type,el) {
+  document.querySelectorAll('#page-arbitrage .tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  const filtered = type==='all' ? mockArb : mockArb.filter(a=>a.type===type);
+  renderArbitrage(filtered);
+}
+
+// ── LIVE FEED ─────────────────────────────────────────────────────────────────
+function addFeedItem(type,icon,title,sub) {
+  const item = {type,icon,title,sub,ts:Date.now()};
+  state.feed.unshift(item);
+  const list = document.getElementById('feedList');
+  const el = document.createElement('div');
+  el.className='feed-item';
+  const colors = {prediction:'rgba(0,212,255,.1)',bet:'rgba(16,185,129,.1)',news:'rgba(245,158,11,.1)',scan:'rgba(124,58,237,.1)'};
+  el.innerHTML=`<div class="feed-icon" style="background:${colors[type]||'rgba(100,116,139,.1)'}">${icon}</div><div class="feed-content"><div class="feed-title">${title}</div><div class="feed-sub">${sub}</div></div><div class="feed-time">${new Date().toLocaleTimeString()}</div>`;
+  list.prepend(el);
+  // Dash feed
+  const df = document.getElementById('dashFeed');
+  const de = el.cloneNode(true);
+  df.prepend(de);
+  while(df.children.length>5) df.removeChild(df.lastChild);
+}
+
+function filterFeed(type,el) {
+  document.querySelectorAll('#page-feed .tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// Simulate live events
+function startFeedSimulation() {
+  const events = [
+    {type:'scan',icon:'🔍',title:'Auto-scan running',sub:'Scanning 247 markets on Polymarket'},
+    {type:'news',icon:'📰',title:'BTC price alert',sub:'Bitcoin up 2.3% in last hour'},
+    {type:'scan',icon:'🔍',title:'Kalshi markets refreshed',sub:'42 new markets detected'},
+    {type:'news',icon:'📰',title:'Fed meeting minutes released',sub:'Rate cut probability updated to 71%'},
+  ];
+  let i=0;
+  setInterval(()=>{
+    const e=events[i%events.length];
+    addFeedItem(e.type,e.icon,e.title,e.sub);
+    i++;
+  }, 12000);
+}
+
+// ── BETS PAGE ─────────────────────────────────────────────────────────────────
+const mockBets = [
+  {id:'b1',market:'Will BTC reach $120k in 2025?',type:'crypto',amount:8.50,confidence:78,verdict:'BUY',kelly:'18%',status:'pending',pnl:null,ts:'2025-03-01'},
+  {id:'b2',market:'Man City win EPL 2024/25',type:'sports',amount:6.20,confidence:72,verdict:'BUY',kelly:'14%',status:'won',pnl:5.40,ts:'2025-02-28'},
+  {id:'b3',market:'Fed rate cut Q2 2025',type:'politics',amount:9.10,confidence:81,verdict:'BUY',kelly:'21%',status:'pending',pnl:null,ts:'2025-03-02'},
+  {id:'b4',market:'ETH flip BTC market cap',type:'crypto',amount:4.30,confidence:68,verdict:'SKIP',kelly:'8%',status:'lost',pnl:-4.30,ts:'2025-02-25'},
+];
+
+let betFilter = 'all';
+
+function loadBets() {
+  renderBets(mockBets);
+  document.getElementById('betsTotal').textContent = mockBets.length;
+  document.getElementById('betsStaked').textContent = '$'+mockBets.reduce((s,b)=>s+b.amount,0).toFixed(2);
+  const resolved = mockBets.filter(b=>b.pnl!==null);
+  const pnl = resolved.reduce((s,b)=>s+b.pnl,0);
+  document.getElementById('betsPnl').textContent = (pnl>=0?'+':'')+'$'+pnl.toFixed(2);
+  document.getElementById('betsPnl').className = 'card-value '+(pnl>=0?'green':'red');
+  const avg = mockBets.reduce((s,b)=>s+b.confidence,0)/mockBets.length;
+  document.getElementById('betsAvgConf').textContent = avg.toFixed(0)+'%';
+}
+
+function renderBets(bets) {
+  const filtered = betFilter==='all' ? bets : bets.filter(b=>b.status===betFilter);
+  document.getElementById('betsTable').innerHTML = filtered.length ? filtered.map(b=>`
+    <tr>
+      <td style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b.market}</td>
+      <td><span class="badge badge-${b.type}">${b.type}</span></td>
+      <td class="yellow">$${b.amount}</td>
+      <td><div class="conf-bar"><div class="conf-track"><div class="conf-fill" style="width:${b.confidence}%"></div></div><span style="font-size:12px;font-family:var(--mono)">${b.confidence}%</span></div></td>
+      <td><span class="badge badge-${b.verdict.toLowerCase()}">${b.verdict}</span></td>
+      <td style="font-family:var(--mono);font-size:12px">${b.kelly}</td>
+      <td><span class="badge badge-${b.status}">${b.status}</span></td>
+      <td class="${b.pnl===null?'':'b.pnl>=0?green:red'}" style="font-family:var(--mono)">${b.pnl===null?'—':(b.pnl>=0?'+':'')+'$'+b.pnl.toFixed(2)}</td>
+      <td>${b.status==='pending'?`<button class="btn btn-outline btn-sm" onclick="resolveBetUI('${b.id}')">Resolve</button>`:'—'}</td>
+    </tr>`).join('')
+  : '<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text3)">No bets match this filter</td></tr>';
+}
+
+function filterBets(f,el) {
+  document.querySelectorAll('#page-bets .tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active'); betFilter=f; renderBets(mockBets);
+}
+function filterBetType(type) { renderBets(type==='all'?mockBets:mockBets.filter(b=>b.type===type)); }
+function exportBets() { notify('📥 CSV export ready','success'); }
+function resolveBetUI(id) { notify('✅ Marked as resolved — update in AI Memory','success'); }
+
+// ── BANKROLL PAGE ─────────────────────────────────────────────────────────────
+function drawBankrollChart() {
+  const canvas = document.getElementById('bankrollChart');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.parentElement.offsetWidth;
+  canvas.height = 200;
+  const data = [1000,1010,1008,1024,1019,1031,1028,1045,1039,1052,1048,1061,1075,1068,1082];
+  const min = Math.min(...data)*0.99, max = Math.max(...data)*1.01;
+  const w=canvas.width,h=canvas.height,pad=20;
+  ctx.clearRect(0,0,w,h);
+  const toX=i=>(i/(data.length-1))*(w-pad*2)+pad;
+  const toY=v=>h-pad-((v-min)/(max-min))*(h-pad*2);
+  // Gradient fill
+  const grad=ctx.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0,'rgba(0,212,255,0.3)');
+  grad.addColorStop(1,'rgba(0,212,255,0)');
+  ctx.beginPath();
+  ctx.moveTo(toX(0),toY(data[0]));
+  data.forEach((v,i)=>{if(i>0)ctx.lineTo(toX(i),toY(v));});
+  ctx.lineTo(toX(data.length-1),h);
+  ctx.lineTo(toX(0),h);
+  ctx.closePath();
+  ctx.fillStyle=grad;
+  ctx.fill();
+  // Line
+  ctx.beginPath();
+  ctx.moveTo(toX(0),toY(data[0]));
+  data.forEach((v,i)=>{if(i>0)ctx.lineTo(toX(i),toY(v));});
+  ctx.strokeStyle='#00d4ff';
+  ctx.lineWidth=2;
+  ctx.stroke();
+}
+
+function calcKelly() {
+  const prob = parseFloat(document.getElementById('kellyProb').value)||0;
+  const odds = parseFloat(document.getElementById('kellyOdds').value)||2.0;
+  const p = Math.min(Math.max(prob/100,0),1);
+  const b = odds-1;
+  const kelly = b>0 ? Math.max((b*p-(1-p))/b/2,0) : 0;
+  const capped = Math.min(kelly,0.25);
+  const balance = state.balance;
+  const amount = Math.min(balance*capped,parseFloat(document.getElementById('setMaxBet')?.value||10));
+  document.getElementById('kellyAmount').textContent = '$'+amount.toFixed(2);
+  document.getElementById('kellyFraction').textContent = 'Half-Kelly: '+(capped*100).toFixed(1)+'% of $'+balance.toFixed(0)+' bankroll';
+}
+
+function saveControls() { notify('✅ Betting controls saved','success'); }
+function pauseBetting() { document.getElementById('pauseBtn').style.display='none'; document.getElementById('resumeBtn').style.display=''; notify('⏸ Betting paused',''); }
+function resumeBetting() { document.getElementById('pauseBtn').style.display=''; document.getElementById('resumeBtn').style.display='none'; notify('▶ Betting resumed','success'); }
+
+// ── AI MEMORY ─────────────────────────────────────────────────────────────────
+function loadMemory() {
+  document.getElementById('memTotal').textContent='4';
+  document.getElementById('memResolved').textContent='2';
+  document.getElementById('memPending').textContent='2';
+  document.getElementById('memWinRate').textContent='50%';
+  document.getElementById('calTable').innerHTML=`
+    <tr><td>70–79%</td><td>2</td><td>50%</td><td class="cal-bar-cell"><div class="accuracy-bar"><div class="accuracy-fill" style="width:50%;background:var(--accent4)"></div></div></td></tr>
+    <tr><td>80–89%</td><td>1</td><td>100%</td><td class="cal-bar-cell"><div class="accuracy-bar"><div class="accuracy-fill" style="width:100%;background:var(--accent3)"></div></div></td></tr>`;
+  document.getElementById('typeStats').innerHTML=`
+    <div style="display:flex;flex-direction:column;gap:12px">
+      ${[{t:'crypto',w:1,n:2},{t:'sports',w:1,n:1},{t:'politics',w:0,n:1}].map(r=>`
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="badge badge-${r.t}" style="width:70px;text-align:center">${r.t}</span>
+        <div style="flex:1"><div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span style="color:var(--text3)">${r.w}/${r.n} correct</span><span class="${r.w/r.n>=.6?'green':'red'}">${(r.w/r.n*100).toFixed(0)}%</span></div><div class="conf-track" style="width:100%;height:8px"><div class="conf-fill" style="width:${r.w/r.n*100}%"></div></div></div>
+      </div>`).join('')}
+    </div>`;
+}
+
+// ── SETTINGS PAGE ─────────────────────────────────────────────────────────────
+const apiKeys = {};
+
+function markDirty(key) {
+  const input = document.getElementById('key'+key);
+  const status = document.getElementById('status'+key);
+  if(!input||!status) return;
+  const val = input.value.trim();
+  status.className = 'api-status '+(val?'set':'empty');
+  apiKeys[key] = val;
+}
+
+function saveAllKeys() {
+  Object.entries(apiKeys).forEach(([k,v])=>{if(v) fetch('/api/settings/key',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k,value:v})}).catch(()=>{});});
+  notify('✅ API keys saved securely','success');
+  updateApiStatus();
+}
+
+function clearAllKeys() {
+  ['Anthropic','Kalshi','KalshiSecret','Odds','Manifold','CG'].forEach(k=>{
+    const input=document.getElementById('key'+k);
+    if(input) input.value='';
+    markDirty(k);
+  });
+  notify('🗑 All keys cleared','');
+}
+
+function saveBetSettings() { notify('✅ Betting settings saved','success'); }
+
+function updateApiStatus() {
+  const keys = ['Anthropic','Kalshi','Odds','Manifold'];
+  const ids = ['apiAnthropicStatus','apiKalshiStatus','apiOddsStatus','apiManifoldStatus'];
+  keys.forEach((k,i)=>{
+    const set = apiKeys[k]&&apiKeys[k].length>4;
+    const el = document.getElementById(ids[i]);
+    if(el) { el.textContent=set?'Active':'Not set'; el.className='badge '+(set?'badge-won':'badge-pending'); }
+  });
+}
+
+// ── DASHBOARD CHART ───────────────────────────────────────────────────────────
+function drawDashChart() {
+  const canvas = document.getElementById('balanceChart');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.parentElement.offsetWidth;
+  canvas.height = 200;
+  const data = [1000,1010,1008,1024,1019,1031,1028,1045,1039,1052,1048,1061,1075,1068,1082];
+  const min=Math.min(...data)*0.99,max=Math.max(...data)*1.01;
+  const w=canvas.width,h=canvas.height,pad=20;
+  ctx.clearRect(0,0,w,h);
+  const toX=i=>(i/(data.length-1))*(w-pad*2)+pad;
+  const toY=v=>h-pad-((v-min)/(max-min))*(h-pad*2);
+  const grad=ctx.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0,'rgba(124,58,237,0.4)');
+  grad.addColorStop(1,'rgba(124,58,237,0)');
+  ctx.beginPath();ctx.moveTo(toX(0),toY(data[0]));
+  data.forEach((v,i)=>{if(i>0)ctx.lineTo(toX(i),toY(v));});
+  ctx.lineTo(toX(data.length-1),h);ctx.lineTo(toX(0),h);ctx.closePath();
+  ctx.fillStyle=grad;ctx.fill();
+  ctx.beginPath();ctx.moveTo(toX(0),toY(data[0]));
+  data.forEach((v,i)=>{if(i>0)ctx.lineTo(toX(i),toY(v));});
+  ctx.strokeStyle='#7c3aed';ctx.lineWidth=2;ctx.stroke();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+window.addEventListener('load', ()=>{
+  setTimeout(drawDashChart, 100);
+  startFeedSimulation();
+  // WebSocket connection
+  try {
+    const ws = new WebSocket('ws://'+location.host);
+    ws.onmessage = e => {
+      const d = JSON.parse(e.data);
+      if(d.type==='prediction') addFeedItem('prediction','🤖',d.data.market,d.data.verdict+' · '+d.data.confidence+'%');
+      if(d.type==='bet') addFeedItem('bet','💰',d.data.market,'$'+d.data.amount+' placed');
+    };
+  } catch(e) {}
+});
+
+window.addEventListener('resize', ()=>{ drawDashChart(); if(state.page==='bankroll') drawBankrollChart(); });
+</script>
+
+  <!-- ══════════════════ PAGE: TERMINAL ══════════════════ -->
+  <div class="page" id="page-terminal" style="padding:0;height:calc(100vh - 60px);display:none;flex-direction:column;overflow:hidden">
+    <div id="terminalMount" style="flex:1;display:flex;flex-direction:column;overflow:hidden"></div>
+  </div>
+
+
+<script>
+// ── Terminal Page ──────────────────────────────────────────────────────────────
+(function(){
+  const ST={b:1000,s:1000,dp:0,tp:0,w:0,l:0,sk:0,stype:'W',bets:0,staked:0,cs:0,cn:0,candles:[],cur:null,mode:'candle',sess:Date.now()};
+  let termCanvas=null,termCtx=null,termW=0,termH=0,termHov=null,termRAF=null,termMode='candle';
+  let termTrades=[],termAI=[],termPos=[
+    {m:'BTC >$120k',p:.62,e:.55,sk:8.5},{m:'Fed cut Q2',p:.71,e:.66,sk:9.1},{m:'Man City EPL',p:.45,e:.48,sk:6.2}
+  ];
+  const MKTS=['BTC >$120k by Jul','Man City EPL','Fed cut Q2','ETH/BTC flip','SOL $500','NBA Finals','OpenAI GPT-5','Gold $2500','EUR/USD 1.10','Apple Q2 beat'];
+
+  function genHistory(){
+    let p=1000;const n=Date.now();
+    for(let i=80;i>=1;i--){const o=p,c=Math.max(o+(Math.random()-.44)*16,600);ST.candles.push({o,h:Math.max(o,c)+Math.random()*6,l:Math.min(o,c)-Math.random()*6,c,v:Math.ceil(Math.random()*6),ts:n-i*20000});p=c;}
+    ST.b=p;ST.cur={o:p,h:p,l:p,c:p,v:0,ts:Date.now()};
+  }
+
+  function buildTerminalHTML(){
+    return `<div style="background:#060910;color:#e2ecff;font-family:Syne,sans-serif;height:100%;display:flex;flex-direction:column;overflow:hidden;font-size:13px">
+    <div style="height:46px;background:#0a0f1a;border-bottom:1px solid #1a2638;display:flex;align-items:center;padding:0 14px;gap:12px;flex-shrink:0">
+      <div style="font-weight:800;font-size:14px;flex-shrink:0"><span style="color:#00d4ff">Pred</span>ix <span style="font-size:9px;color:#3d5470;font-weight:400">LIVE TERMINAL</span></div>
+      <div style="width:1px;height:26px;background:#1a2638"></div>
+      <div style="flex:1;overflow:hidden;mask-image:linear-gradient(90deg,transparent,black 4%,black 96%,transparent)">
+        <div id="tTermTicker" style="display:flex;animation:tickerMove 50s linear infinite;width:max-content"></div>
+      </div>
+      <div style="width:1px;height:26px;background:#1a2638"></div>
+      <div style="text-align:center"><div style="font-size:9px;color:#3d5470;font-family:Space Mono,monospace;text-transform:uppercase;letter-spacing:.06em">Session</div><div id="tTermClock" style="font-size:12px;font-weight:700;font-family:Space Mono,monospace;color:#e2ecff">00:00:00</div></div>
+      <div style="width:1px;height:26px;background:#1a2638"></div>
+      <div style="text-align:center"><div style="font-size:9px;color:#3d5470;font-family:Space Mono,monospace;text-transform:uppercase;letter-spacing:.06em">Bets</div><div id="tTermBets" style="font-size:12px;font-weight:700;font-family:Space Mono,monospace;color:#f5c518">0</div></div>
+      <div style="width:1px;height:26px;background:#1a2638"></div>
+      <div style="display:flex;align-items:center;gap:5px;background:rgba(0,255,136,.08);border:1px solid rgba(0,255,136,.25);border-radius:20px;padding:3px 10px;font-size:10px;font-weight:700;color:#00ff88"><div style="width:6px;height:6px;background:#00ff88;border-radius:50%;animation:blink 1s infinite"></div>LIVE</div>
+    </div>
+    <div style="flex:1;display:grid;grid-template-columns:1fr 275px;gap:1px;background:#1a2638;overflow:hidden">
+      <div style="background:#0a0f1a;display:flex;flex-direction:column;overflow:hidden">
+        <div style="padding:8px 12px;border-bottom:1px solid #1a2638;display:flex;align-items:center;gap:10px;flex-shrink:0">
+          <div><div style="font-weight:700;font-size:12px">P&L Equity Curve — Live Candlestick</div><div style="font-size:9px;color:#3d5470;font-family:Space Mono,monospace">Bankroll · Updates on every resolved bet</div></div>
+          <div style="display:flex;gap:3px;margin-left:auto">
+            <button onclick="tSetMode('candle',this)" id="tBtnC" style="padding:3px 8px;border-radius:3px;font-size:9px;font-weight:700;font-family:Space Mono,monospace;cursor:pointer;border:1px solid #1f2f45;background:#00d4ff;color:#000">Candles</button>
+            <button onclick="tSetMode('line',this)"  id="tBtnL" style="padding:3px 8px;border-radius:3px;font-size:9px;font-weight:700;font-family:Space Mono,monospace;cursor:pointer;border:1px solid #1f2f45;background:transparent;color:#3d5470">Line</button>
+            <button onclick="tSetMode('ohlc',this)"  id="tBtnO" style="padding:3px 8px;border-radius:3px;font-size:9px;font-weight:700;font-family:Space Mono,monospace;cursor:pointer;border:1px solid #1f2f45;background:transparent;color:#3d5470">OHLC</button>
+          </div>
+          <div id="tOhlcRow" style="display:flex;gap:10px;font-size:10px;font-family:Space Mono,monospace"></div>
+        </div>
+        <div id="tChartWrap" style="flex:1;position:relative">
+          <canvas id="tCanvas" style="display:block;width:100%;height:100%"></canvas>
+          <div id="tTip" style="position:absolute;background:rgba(10,15,26,.96);border:1px solid #1f2f45;border-radius:5px;padding:7px 10px;font-family:Space Mono,monospace;font-size:10px;pointer-events:none;display:none;z-index:50;min-width:130px"></div>
+        </div>
+      </div>
+      <div style="background:#0a0f1a;display:flex;flex-direction:column;overflow:hidden">
+        <div style="display:flex;border-bottom:1px solid #1a2638">
+          <div id="tTab1" onclick="tSwTab('trades')" style="flex:1;padding:9px 0;text-align:center;font-size:10px;font-weight:700;cursor:pointer;color:#00d4ff;border-bottom:2px solid #00d4ff">Trades</div>
+          <div id="tTab2" onclick="tSwTab('positions')" style="flex:1;padding:9px 0;text-align:center;font-size:10px;font-weight:700;cursor:pointer;color:#3d5470;border-bottom:2px solid transparent">Positions</div>
+          <div id="tTab3" onclick="tSwTab('ai')" style="flex:1;padding:9px 0;text-align:center;font-size:10px;font-weight:700;cursor:pointer;color:#3d5470;border-bottom:2px solid transparent">AI Pulse</div>
+        </div>
+        <div style="flex:1;overflow-y:auto;padding:8px" id="tPanelBody">
+          <div id="tTabTrades"></div>
+          <div id="tTabPos" style="display:none"></div>
+          <div id="tTabAI" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+    <div style="height:66px;background:#0a0f1a;border-top:1px solid #1a2638;display:grid;grid-template-columns:repeat(5,1fr) 1.5fr;gap:1px;background:#1a2638;flex-shrink:0">
+      <div style="background:#0a0f1a;padding:8px 12px"><div style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:#3d5470;margin-bottom:2px;font-family:Space Mono,monospace">Balance</div><div id="tSbBal" style="font-size:19px;font-weight:800;font-family:Space Mono,monospace;color:#00ff88;line-height:1">$1,000.00</div><div id="tSbROI" style="font-size:9px;color:#3d5470;font-family:Space Mono,monospace">ROI: +0.00%</div></div>
+      <div style="background:#0a0f1a;padding:8px 12px"><div style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:#3d5470;margin-bottom:2px;font-family:Space Mono,monospace">Today P&L</div><div id="tSbDay" style="font-size:19px;font-weight:800;font-family:Space Mono,monospace;color:#e2ecff;line-height:1">$0.00</div><div id="tSbDaySub" style="font-size:9px;color:#3d5470;font-family:Space Mono,monospace">0 bets</div></div>
+      <div style="background:#0a0f1a;padding:8px 12px"><div style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:#3d5470;margin-bottom:2px;font-family:Space Mono,monospace">Win Rate</div><div id="tSbWR" style="font-size:19px;font-weight:800;font-family:Space Mono,monospace;color:#00d4ff;line-height:1">—</div><div id="tSbWRSub" style="font-size:9px;color:#3d5470;font-family:Space Mono,monospace">0W / 0L</div></div>
+      <div style="background:#0a0f1a;padding:8px 12px"><div style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:#3d5470;margin-bottom:2px;font-family:Space Mono,monospace">Streak</div><div id="tSbStr" style="font-size:19px;font-weight:800;font-family:Space Mono,monospace;color:#f5c518;line-height:1">0W</div><div id="tSbStrSub" style="font-size:9px;color:#3d5470;font-family:Space Mono,monospace">—</div></div>
+      <div style="background:#0a0f1a;padding:8px 12px"><div style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:#3d5470;margin-bottom:2px;font-family:Space Mono,monospace">Avg Conf</div><div id="tSbConf" style="font-size:19px;font-weight:800;font-family:Space Mono,monospace;color:#a855f7;line-height:1">—</div><div style="font-size:9px;color:#3d5470;font-family:Space Mono,monospace">AI confidence</div></div>
+      <div style="background:#0a0f1a;padding:8px 12px;position:relative;overflow:hidden"><div style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:#3d5470;margin-bottom:2px;font-family:Space Mono,monospace">Cumulative P&L</div><div id="tPnlBig" style="font-size:30px;font-weight:800;font-family:Space Mono,monospace;color:#00ff88;line-height:1;letter-spacing:-1px">+$0.00</div><div id="tPnlD" style="position:absolute;right:12px;top:50%;font-size:12px;font-family:Space Mono,monospace;font-weight:700;opacity:0"></div><div id="tPnlSub" style="font-size:9px;color:#3d5470;font-family:Space Mono,monospace;margin-top:2px">0 resolved</div></div>
+    </div>
+    </div>`;
+  }
+
+  function tDraw(){
+    if(!termCanvas)return;
+    const ctx=termCtx,W=termW,H=termH;
+    const cs=[...ST.candles,ST.cur].filter(Boolean);
+    if(!cs.length)return;
+    ctx.clearRect(0,0,W,H);
+    const P={t:10,r:66,b:28,l:8};
+    const cw=W-P.l-P.r,ch=H-P.t-P.b;
+    const vs=cs.flatMap(c=>[c.h,c.l]);
+    const mn=Math.min(...vs)*.997,mx=Math.max(...vs)*1.003,rg=mx-mn||1;
+    const toY=v=>P.t+ch-((v-mn)/rg)*ch;
+    const bw=Math.max(Math.floor(cw/cs.length)-1,2);
+    const toX=i=>P.l+(i/cs.length)*cw+bw/2;
+    for(let i=0;i<=5;i++){
+      const y=P.t+(ch/5)*i;
+      ctx.strokeStyle='#1a2638';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(P.l,y);ctx.lineTo(W-P.r,y);ctx.stroke();
+      ctx.fillStyle='#3d5470';ctx.font='9px Space Mono,monospace';ctx.textAlign='right';
+      ctx.fillText('$'+(mx-(rg/5)*i).toFixed(0),W-3,y+3);
+    }
+    if(termMode==='line'){
+      const g=ctx.createLinearGradient(0,P.t,0,P.t+ch);g.addColorStop(0,'rgba(0,212,255,.25)');g.addColorStop(1,'rgba(0,212,255,0)');
+      ctx.beginPath();cs.forEach((c,i)=>i===0?ctx.moveTo(toX(i),toY(c.c)):ctx.lineTo(toX(i),toY(c.c)));
+      ctx.lineTo(toX(cs.length-1),P.t+ch);ctx.lineTo(toX(0),P.t+ch);ctx.closePath();ctx.fillStyle=g;ctx.fill();
+      ctx.beginPath();cs.forEach((c,i)=>i===0?ctx.moveTo(toX(i),toY(c.c)):ctx.lineTo(toX(i),toY(c.c)));
+      ctx.strokeStyle='#00d4ff';ctx.lineWidth=2;ctx.stroke();
+    } else if(termMode==='ohlc'){
+      cs.forEach((c,i)=>{const x=toX(i),u=c.c>=c.o,col=u?'#00ff88':'#ff3355';ctx.strokeStyle=col;ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(x,toY(c.h));ctx.lineTo(x,toY(c.l));ctx.stroke();
+        ctx.beginPath();ctx.moveTo(x-bw/2,toY(c.o));ctx.lineTo(x,toY(c.o));ctx.stroke();
+        ctx.beginPath();ctx.moveTo(x,toY(c.c));ctx.lineTo(x+bw/2,toY(c.c));ctx.stroke();});
+    } else {
+      cs.forEach((c,i)=>{
+        const x=toX(i),u=c.c>=c.o,col=u?'#00ff88':'#ff3355';
+        if(termHov===i){ctx.shadowColor=col;ctx.shadowBlur=8;}
+        ctx.strokeStyle=col;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,toY(c.h));ctx.lineTo(x,toY(c.l));ctx.stroke();
+        const tp=toY(Math.max(c.o,c.c)),bt=toY(Math.min(c.o,c.c)),bh=Math.max(bt-tp,1);
+        ctx.fillStyle=u?col:'transparent';ctx.fillRect(x-bw/2,tp,bw,bh);ctx.strokeRect(x-bw/2,tp,bw,bh);
+        ctx.shadowBlur=0;
+        const vh=Math.max((c.v/8)*20,2);ctx.fillStyle=u?'rgba(0,255,136,.2)':'rgba(255,51,85,.2)';
+        ctx.fillRect(x-bw/2,P.t+ch-vh,bw,vh);
+      });
+    }
+    const last=cs[cs.length-1],ly=toY(last.c),up=last.c>=ST.s;
+    ctx.setLineDash([4,4]);ctx.strokeStyle=up?'#00ff88':'#ff3355';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(P.l,ly);ctx.lineTo(W-P.r-2,ly);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=up?'#00ff88':'#ff3355';ctx.fillRect(W-P.r,ly-9,P.r,18);
+    ctx.fillStyle='#000';ctx.font='bold 9px Space Mono,monospace';ctx.textAlign='right';ctx.fillText('$'+last.c.toFixed(2),W-3,ly+3);
+    ctx.fillStyle='#3d5470';ctx.font='9px Space Mono,monospace';ctx.textAlign='center';
+    [0,.25,.5,.75,1].forEach(f=>{const i=Math.min(Math.floor(f*(cs.length-1)),cs.length-1);const t=new Date(cs[i].ts);ctx.fillText(t.getHours().toString().padStart(2,'0')+':'+t.getMinutes().toString().padStart(2,'0'),toX(i),H-P.b+14);});
+    const ohlc=document.getElementById('tOhlcRow');
+    if(ohlc)ohlc.innerHTML=['O','H','L','C'].map((k,i)=>{const v=last[k.toLowerCase()];return`<span style="color:#3d5470">${k} </span><span style="color:${k==='L'?'#ff3355':'#00ff88'}">\$${v.toFixed(2)}</span>`;}).join('');
+  }
+
+  function tInjectBet(){
+    const win=Math.random()<.62,cf=Math.floor(Math.random()*25)+60;
+    const sk=+(Math.random()*12+3).toFixed(2),od=+(Math.random()*.9+1.5).toFixed(2);
+    const pnl=win?+(sk*(od-1)).toFixed(2):-sk;
+    const mkt=MKTS[Math.floor(Math.random()*MKTS.length)];
+    ST.b=+(ST.b+pnl).toFixed(2);ST.tp=+(ST.tp+pnl).toFixed(2);ST.dp=+(ST.dp+pnl).toFixed(2);
+    ST.staked=+(ST.staked+sk).toFixed(2);ST.bets++;ST.cs+=cf;ST.cn++;
+    if(win){ST.w++;ST.sk=ST.stype==='W'?ST.sk+1:1;ST.stype='W';}
+    else{ST.l++;ST.sk=ST.stype==='L'?ST.sk+1:1;ST.stype='L';}
+    if(ST.cur){ST.cur.c=ST.b;ST.cur.h=Math.max(ST.cur.h,ST.b);ST.cur.l=Math.min(ST.cur.l,ST.b);ST.cur.v++;}
+    termPos.forEach(p=>{p.p=Math.max(.02,Math.min(.98,p.p+(Math.random()-.5)*.03));});
+    tUpdateUI(pnl,win,cf,sk,od,mkt);
+    tAddTrade(win,cf,sk,od,pnl,mkt);
+    tUpdPos();
+    if(Math.random()>.5)tAddAI(win,pnl,mkt);
+  }
+
+  function tUpdateUI(pnl,win,cf,sk,od,mkt){
+    const roi=((ST.b/ST.s-1)*100).toFixed(2),wr=ST.w+ST.l>0?Math.round(ST.w/(ST.w+ST.l)*100):null,avg=ST.cn>0?Math.round(ST.cs/ST.cn):0,g=ST.b>=ST.s;
+    const q=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+    const c=(id,col)=>{const e=document.getElementById(id);if(e)e.style.color=col;};
+    q('tSbBal','$'+ST.b.toFixed(2));c('tSbBal',g?'#00ff88':'#ff3355');
+    q('tSbROI','ROI: '+(roi>=0?'+':'')+roi+'%');
+    q('tSbDay',(ST.dp>=0?'+':'')+'\$'+ST.dp.toFixed(2));c('tSbDay',ST.dp>=0?'#00ff88':'#ff3355');
+    q('tSbDaySub',ST.bets+' bets');
+    q('tSbWR',wr!==null?wr+'%':'—');q('tSbWRSub',ST.w+'W / '+ST.l+'L');
+    q('tSbStr',ST.sk+ST.stype);c('tSbStr',ST.stype==='W'?'#00ff88':'#ff3355');q('tSbStrSub',ST.stype==='W'?'Win streak':'Losing streak');
+    q('tSbConf',avg>0?avg+'%':'—');q('tTermBets',ST.bets);
+    const pb=document.getElementById('tPnlBig');
+    if(pb){pb.textContent=(ST.tp>=0?'+':'')+'\$'+ST.tp.toFixed(2);pb.style.color=ST.tp>=0?'#00ff88':'#ff3355';pb.style.animation='none';void pb.offsetWidth;pb.style.animation='flash .3s ease';}
+    const pd=document.getElementById('tPnlD');
+    if(pd){pd.textContent=(pnl>=0?'+':'')+pnl.toFixed(2);pd.style.color=pnl>=0?'#00ff88':'#ff3355';pd.style.opacity='1';pd.style.animation='none';void pd.offsetWidth;pd.style.animation='dUp .9s ease forwards';}
+    q('tPnlSub',(ST.w+ST.l)+' resolved · \$'+ST.staked.toFixed(2)+' staked');
+  }
+
+  function tAddTrade(win,cf,sk,od,pnl,mkt){
+    termTrades.unshift({win,cf,sk,od,pnl,mkt,ts:Date.now()});
+    if(termTrades.length>40)termTrades.pop();
+    const w=document.getElementById('tTabTrades');
+    if(!w)return;
+    const r=document.createElement('div');
+    r.style.cssText='display:flex;align-items:center;gap:7px;padding:6px 0;border-bottom:1px solid #1a2638;animation:tIn .2s ease';
+    r.innerHTML=`<div style="width:38px;height:18px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;background:${win?'rgba(0,255,136,.15)':'rgba(255,51,85,.15)'};color:${win?'#00ff88':'#ff3355'}">${win?'WIN':'LOSS'}</div><div style="flex:1;min-width:0"><div style="font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${mkt}</div><div style="font-size:9px;color:#3d5470;font-family:Space Mono,monospace">\$${sk} @ ${od}x · ${cf}%</div></div><div style="font-family:Space Mono,monospace;font-size:11px;font-weight:700;flex-shrink:0;color:${pnl>=0?'#00ff88':'#ff3355'}">${pnl>=0?'+':''}\$${pnl.toFixed(2)}</div>`;
+    w.prepend(r);while(w.children.length>30)w.removeChild(w.lastChild);
+  }
+
+  function tUpdPos(){
+    const w=document.getElementById('tTabPos');if(!w)return;
+    w.innerHTML=termPos.map(p=>{const pnl=(p.p-p.e)*p.sk*10,col=p.p>=p.e?'#00ff88':'#ff3355';return`<div style="padding:8px 0;border-bottom:1px solid #1a2638"><div style="font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px">${p.m}</div><div style="height:4px;background:#141e2e;border-radius:3px;overflow:hidden;margin-bottom:4px"><div style="height:100%;width:${p.p*100}%;background:${col};border-radius:3px;transition:width .5s"></div></div><div style="display:flex;justify-content:space-between;font-size:9px;font-family:Space Mono,monospace"><span style="color:${col}">${(p.p*100).toFixed(1)}% YES</span><span style="color:#3d5470">\$${p.sk}</span><span style="color:${pnl>=0?'#00ff88':'#ff3355'}">${pnl>=0?'+':''}\$${pnl.toFixed(2)}</span></div></div>`;}).join('');
+  }
+
+  const AI_MSGS=[{c:'#00d4ff',t:'Market scan complete',b:'247 markets · 3 arbitrage gaps found'},
+    {c:'#f5c518',t:'Kelly adjustment',b:'Stake sizing updated based on streak'},
+    {c:'#a855f7',t:'Arbitrage found',b:'Kalshi vs Polymarket: 7.3% edge on BTC hourly'},
+    {c:'#00d4ff',t:'News injection',b:'Fed minutes signal rate hold · Updating probs...'}];
+  let aiIdx=0;
+  function tAddAI(win,pnl,mkt){
+    const col=win?'#00ff88':'#ff3355',t=win?'Bet resolved: WIN':'Bet resolved: LOSS',b=`${pnl>=0?'+':''}\$${Math.abs(pnl).toFixed(2)} on ${mkt.slice(0,35)}`;
+    const msgs=[{c:col,t,b}];
+    if(Math.random()>.6)msgs.push(AI_MSGS[aiIdx++%AI_MSGS.length]);
+    const w=document.getElementById('tTabAI');if(!w)return;
+    msgs.forEach(msg=>{
+      const el=document.createElement('div');
+      el.style.cssText=`background:#0f1623;border-left:3px solid ${msg.c};border-radius:0 6px 6px 0;padding:6px 8px;margin-bottom:5px;animation:aIn .3s ease`;
+      el.innerHTML=`<div style="font-size:10px;font-weight:700;margin-bottom:1px">${msg.t}</div><div style="font-size:9px;color:#7899c0;line-height:1.4;font-family:Space Mono,monospace">${msg.b}</div><div style="font-size:8px;color:#3d5470;margin-top:2px;font-family:Space Mono,monospace">${new Date().toLocaleTimeString()}</div>`;
+      w.prepend(el);while(w.children.length>20)w.removeChild(w.lastChild);
+    });
+  }
+
+  window.tSetMode=function(m,btn){
+    termMode=m;
+    ['tBtnC','tBtnL','tBtnO'].forEach(id=>{const e=document.getElementById(id);if(e){e.style.background='transparent';e.style.color='#3d5470';}});
+    if(btn){btn.style.background='#00d4ff';btn.style.color='#000';}
+  };
+
+  window.tSwTab=function(tab){
+    ['tTabTrades','tTabPos','tTabAI'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});
+    ['tTab1','tTab2','tTab3'].forEach(id=>{const e=document.getElementById(id);if(e){e.style.color='#3d5470';e.style.borderBottomColor='transparent';}});
+    const map={trades:['tTabTrades','tTab1'],positions:['tTabPos','tTab2'],ai:['tTabAI','tTab3']};
+    const[contentId,tabId]=map[tab]||map.trades;
+    const ce=document.getElementById(contentId);if(ce)ce.style.display='';
+    const te=document.getElementById(tabId);if(te){te.style.color='#00d4ff';te.style.borderBottomColor='#00d4ff';}
+  };
+
+  let termTimers=[];
+  function startTerminal(){
+    const mount=document.getElementById('terminalMount');
+    if(!mount)return;
+    mount.innerHTML=buildTerminalHTML();
+    genHistory();
+    // Init canvas
+    const wrap=document.getElementById('tChartWrap');
+    termCanvas=document.getElementById('tCanvas');
+    termCtx=termCanvas.getContext('2d');
+    function resizeT(){if(wrap&&termCanvas){termW=termCanvas.width=wrap.clientWidth;termH=termCanvas.height=wrap.clientHeight;}}
+    resizeT();
+    window.addEventListener('resize',resizeT);
+    // Ticker
+    const TICK=[{sym:'BTC/USD',val:98420,chg:2.3},{sym:'ETH/USD',val:3812,chg:-0.8},{sym:'SOL/USD',val:181,chg:4.1},{sym:'KALSHI·FED',val:'71%',chg:null},{sym:'FEAR·GREED',val:'55',chg:null}];
+    const tt=document.getElementById('tTermTicker');
+    if(tt){const items=[...TICK,...TICK];tt.innerHTML=items.map(t=>`<div style="display:flex;align-items:center;gap:6px;padding:0 14px;border-right:1px solid #1a2638;white-space:nowrap;font-family:Space Mono,monospace;font-size:10px"><span style="color:#3d5470;font-weight:700">${t.sym}</span><span style="font-weight:700;color:${t.chg===null?'#7899c0':t.chg>=0?'#00ff88':'#ff3355'}">${t.val}</span>${t.chg!==null?`<span style="font-size:9px;color:${t.chg>=0?'#00ff88':'#ff3355'}">${t.chg>=0?'+':''}${t.chg}%</span>`:''}</div>`).join('');}
+    // Mouse events
+    termCanvas.addEventListener('mousemove',e=>{
+      const cs=[...ST.candles,ST.cur].filter(Boolean);
+      const P={l:8,r:66};const bw=(termW-P.l-P.r)/cs.length;
+      const i=Math.floor((e.offsetX-P.l)/bw);
+      if(i>=0&&i<cs.length){
+        termHov=i;const c=cs[i];const tip=document.getElementById('tTip');
+        if(tip){tip.style.display='block';tip.style.left=Math.min(e.offsetX+10,termW-140)+'px';tip.style.top=Math.max(e.offsetY-45,4)+'px';
+          const pnl=c.c-ST.s;
+          tip.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:2px"><span style="color:#3d5470">Time</span><span>${new Date(c.ts).toLocaleTimeString()}</span></div><div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:2px"><span style="color:#3d5470">O</span><span style="color:#00ff88">\$${c.o.toFixed(2)}</span></div><div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:2px"><span style="color:#3d5470">H</span><span style="color:#00ff88">\$${c.h.toFixed(2)}</span></div><div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:2px"><span style="color:#3d5470">L</span><span style="color:#ff3355">\$${c.l.toFixed(2)}</span></div><div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:2px"><span style="color:#3d5470">C</span><span style="color:${c.c>=c.o?'#00ff88':'#ff3355'}">\$${c.c.toFixed(2)}</span></div><div style="display:flex;justify-content:space-between;gap:12px"><span style="color:#3d5470">P&L</span><span style="color:${pnl>=0?'#00ff88':'#ff3355'}">${pnl>=0?'+':''}\$${pnl.toFixed(2)}</span></div>`;
+        }
+      }
+    });
+    termCanvas.addEventListener('mouseleave',()=>{termHov=null;const t=document.getElementById('tTip');if(t)t.style.display='none';});
+    // Draw loop
+    if(termRAF)cancelAnimationFrame(termRAF);
+    function loop(){tDraw();termRAF=requestAnimationFrame(loop);}
+    termRAF=requestAnimationFrame(loop);
+    // Candle rotation
+    const cr=setInterval(()=>{if(!ST.cur)return;ST.candles.push({...ST.cur});if(ST.candles.length>100)ST.candles.shift();ST.cur={o:ST.b,h:ST.b,l:ST.b,c:ST.b,v:0,ts:Date.now()};},20000);
+    termTimers.push(cr);
+    // Bet injection
+    function schedBet(){const t=setTimeout(()=>{tInjectBet();schedBet();},Math.random()*5000+2500);termTimers.push(t);}
+    schedBet();
+    // Clock
+    const clk=setInterval(()=>{const diff=Math.floor((Date.now()-ST.sess)/1000),h=String(Math.floor(diff/3600)).padStart(2,'0'),m=String(Math.floor((diff%3600)/60)).padStart(2,'0'),s=String(diff%60).padStart(2,'0');const e=document.getElementById('tTermClock');if(e)e.textContent=h+':'+m+':'+s;},1000);
+    termTimers.push(clk);
+  }
+
+  function stopTerminal(){
+    if(termRAF){cancelAnimationFrame(termRAF);termRAF=null;}
+    termTimers.forEach(t=>clearTimeout(t)&&clearInterval(t));
+    termTimers=[];
+  }
+
+  // Hook into page router
+  const _origGoTo=window.goTo;
+  window.goTo=function(page){
+    if(page==='terminal'){
+      document.querySelectorAll('.page').forEach(p=>p.style.display='none');
+      const pg=document.getElementById('page-terminal');
+      if(pg){pg.style.display='flex';}
+      document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n=>{if(n.getAttribute('onclick')&&n.getAttribute('onclick').includes('terminal'))n.classList.add('active');});
+      if(document.getElementById('pageTitle'))document.getElementById('pageTitle').textContent='Live Terminal';
+      startTerminal();
+    } else {
+      stopTerminal();
+      if(_origGoTo)_origGoTo(page);
+    }
+  };
+})();
+</script>
+
+<script>
+const API={
+  async get(p){try{const r=await fetch(p);return r.ok?r.json():null;}catch{return null;}},
+  async post(p,b){try{const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});return r.ok?r.json():null;}catch{return null;}},
+  async patch(p,b){try{const r=await fetch(p,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});return r.ok?r.json():null;}catch{return null;}},
+};
+function setElText(id,v){const e=document.getElementById(id);if(e)e.textContent=v;}
+function setElVal(id,v){const e=document.getElementById(id);if(e)e.value=v;}
+function showT(msg,type){const c=type==="success"?"#00ff88":type==="error"?"#ff3355":"#00d4ff";const e=document.createElement("div");e.style.cssText="position:fixed;bottom:20px;right:20px;background:#0f1623;border:1px solid "+c+";border-radius:8px;padding:12px 18px;font-size:12px;color:#e2ecff;z-index:9999;max-width:300px;font-family:Space Mono,monospace";e.textContent=msg;document.body.appendChild(e);setTimeout(()=>e.remove(),3500);}
+const _ost=window.showToast;window.showToast=function(m,t){if(_ost)return _ost(m,t);showT(m,t||"info");};
+
+// WebSocket
+(function(){
+  const proto=location.protocol==="https:"?"wss":"ws";
+  let ws,rt;
+  function conn(){
+    try{
+      ws=new WebSocket(proto+"://"+location.host);
+      ws.onopen=()=>{console.log("[WS] Connected");document.querySelectorAll(".ws-status").forEach(e=>{e.style.color="#00ff88";e.textContent="LIVE";});};
+      ws.onmessage=e=>{try{handleWS(JSON.parse(e.data));}catch{}};
+      ws.onclose=()=>{document.querySelectorAll(".ws-status").forEach(e=>{e.style.color="#ff3355";e.textContent="OFFLINE";});rt=setTimeout(conn,5000);};
+      ws.onerror=()=>ws.close();
+    }catch{}
+  }
+  function handleWS(m){
+    const{type,data,ts}=m;
+    addFeedItem(type,data,ts);
+    if(type==="bet_placed"||type==="bet_resolved")refreshDash();
+    if(type==="prices")updateTicker(data);
+    if(type==="scan_complete")window.showToast("Scan: "+data.count+" markets, "+data.bets+" bets","info");
+  }
+  function addFeedItem(type,data,ts){
+    const feed=document.getElementById("feedList");if(!feed)return;
+    const icons={bet_placed:"🎯",bet_resolved:"✅",analysis:"🤖",prices:"💰",arb_scan:"⚡",scan_complete:"🔍"};
+    const label=type.replace(/_/g," ").replace(/\w/g,c=>c.toUpperCase());
+    const desc=typeof data==="object"?(data.market||data.msg||JSON.stringify(data).slice(0,60)):String(data);
+    const time=new Date(ts||Date.now()).toLocaleTimeString();
+    const el=document.createElement("div");
+    el.style.cssText="display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #1a2638";
+    el.innerHTML="<div style="font-size:18px">"+(icons[type]||"📡")+"</div><div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600">"+ label+"</div><div style="font-size:11px;color:#7899c0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">"+desc+"</div></div><div style="font-size:10px;color:#3d5470">"+ time+"</div>";
+    feed.prepend(el);while(feed.children.length>50)feed.removeChild(feed.lastChild);
+  }
+  window._wsSend=m=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(m));};
+  conn();
+})();
+
+async function refreshDash(){
+  const[bk,bets]=await Promise.all([API.get("/api/bankroll"),API.get("/api/bets?limit=5")]);
+  if(bk){setElText("dashBalance","$"+(bk.balance||0).toFixed(2));setElText("dashROI",(bk.roi>=0?"+":"")+bk.roi.toFixed(2)+"%");setElText("dashPnl",(bk.pnl>=0?"+":"")+"$"+bk.pnl.toFixed(2));}
+  if(bets?.stats){setElText("dashWinRate",(bets.stats.winRate||0)+"%");setElText("dashTotal",bets.stats.total||0);}
+}
+function updateTicker(d){if(!d?.crypto)return;const map={bitcoin:"BTC",ethereum:"ETH",solana:"SOL"};Object.entries(map).forEach(([c,s])=>{const p=d.crypto[c];if(!p)return;document.querySelectorAll("[data-ticker=""+s+""]").forEach(e=>{e.textContent="$"+(p.usd||0).toLocaleString();});});}
+
+async function refreshMarkets(){
+  const data=await API.get("/api/markets");if(!data?.markets)return;
+  const grid=document.getElementById("marketsGrid");if(!grid)return;
+  grid.innerHTML=data.markets.slice(0,24).map(m=>{
+    const pct=Math.round((m.probability||0.5)*100),col=pct>=60?"#00ff88":pct<=40?"#ff3355":"#f5c518";
+    const badge={kalshi:"🟢",polymarket:"🔵",manifold:"🟣"}[m.platform]||"⚪";
+    return "<div onclick="loadForAnalysis("+JSON.stringify(JSON.stringify(m))+")" style="background:#0f1623;border:1px solid #1a2638;border-radius:10px;padding:16px;cursor:pointer">"+"<div style="display:flex;justify-content:space-between;margin-bottom:8px"><span style="font-size:10px;color:#3d5470">"+badge+" "+m.platform?.toUpperCase()+"</span><span style="font-size:12px;font-weight:700;color:"+col+";font-family:Space Mono,monospace">"+pct+"%</span></div>"+"<div style="font-size:12px;font-weight:600;margin-bottom:8px;line-height:1.3">"+m.title+"</div>"+"<div style="height:4px;background:#1a2638;border-radius:2px;overflow:hidden"><div style="height:100%;width:"+pct+"%;background:"+col+";border-radius:2px"></div></div>"+"<div style="display:flex;justify-content:space-between;margin-top:8px;font-size:10px;color:#3d5470;font-family:Space Mono,monospace"><span>Vol: "+(m.volume||0).toLocaleString()+"</span></div></div>";
+  }).join("");
+}
+window.loadForAnalysis=function(s){const m=JSON.parse(s);window._curMkt=m;const t=document.getElementById("analysisMarketTitle");if(t)t.value=m.title;if(window.goTo)goTo("analysis");};
+
+async function runAnalysis(autobet=false){
+  const market=window._curMkt||{title:document.getElementById("analysisMarketTitle")?.value||"Test",probability:parseFloat(document.getElementById("analysisMarketProb")?.value||0.5),platform:"kalshi"};
+  const result=await API.post("/api/analysis",{market,autobet});
+  if(!result){window.showToast("Analysis failed — check API keys","error");return;}
+  const arb=result.arbitrator;
+  setElText("arbVerdict",(arb.verdict||"skip").replace(/_/g," ").toUpperCase());
+  setElText("arbConf",(arb.calibrated_confidence||arb.confidence||0)+"%");
+  setElText("arbEdge",(arb.effectiveEdge||arb.edge_percent||0).toFixed(1)+"%");
+  setElText("arbKelly","$"+(arb.kelly_stake||0).toFixed(2));
+  setElText("arbProb",((arb.final_probability||0.5)*100).toFixed(1)+"%");
+  setElText("arbRisk",arb.risk_level||"medium");
+  setElText("arbReasoning",arb.reasoning||"");
+  const bl=document.getElementById("bullArgList");if(bl&&result.bull?.arguments)bl.innerHTML=result.bull.arguments.map(a=>"<li>"+a+"</li>").join("");
+  const beL=document.getElementById("bearArgList");if(beL&&result.bear?.arguments)beL.innerHTML=result.bear.arguments.map(a=>"<li>"+a+"</li>").join("");
+  window.showToast("Analysis: "+(arb.verdict||"skip").replace(/_/g," ")+" edge "+(arb.effectiveEdge||0).toFixed(1)+"%",arb.verdict==="skip"?"info":"success");
+}
+window.runAnalysis=runAnalysis;
+
+async function refreshBets(){
+  const data=await API.get("/api/bets?limit=50");if(!data?.bets)return;
+  const tb=document.getElementById("betsTableBody");if(!tb)return;
+  tb.innerHTML=data.bets.map(b=>{
+    const sc=b.status==="won"?"#00ff88":b.status==="lost"?"#ff3355":"#f5c518";
+    const pd=b.pnl!==undefined?(b.pnl>=0?"+":"")+"$"+Math.abs(b.pnl).toFixed(2):(b.status==="pending"?"Pending":"—");
+    return "<tr style="border-bottom:1px solid #1a2638"><td style="padding:8px;font-size:10px">"+new Date(b.ts).toLocaleString()+"</td><td style="padding:8px;font-size:11px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">"+b.market+"</td><td style="padding:8px"><span style="font-size:9px;padding:2px 6px;border-radius:3px;background:rgba(0,212,255,.1);color:#00d4ff">"+( b.platform||"—")+"</span></td><td style="padding:8px;text-align:center;color:"+(b.side==="yes"?"#00ff88":"#ff3355")+";font-weight:700;font-size:10px">"+( b.side?.toUpperCase()||"—")+"</td><td style="padding:8px;text-align:right;font-family:Space Mono,monospace;font-size:11px">$"+(b.stake||0).toFixed(2)+"</td><td style="padding:8px;text-align:right;font-family:Space Mono,monospace;font-size:11px;color:"+sc+"">"+pd+"</td><td style="padding:8px;text-align:center"><span style="font-size:9px;padding:2px 8px;border-radius:10px;background:rgba(255,255,255,.05);color:"+sc+"">"+b.status+"</span></td>"+(b.status==="pending"?"<td style="padding:8px;text-align:center"><button onclick="resolveBet('"+ b.id+"','yes')">WIN</button> <button onclick="resolveBet('"+ b.id+"','no')">LOSE</button></td>":"<td></td>")+"</tr>";
+  }).join("");
+  if(data.stats){setElText("betsTotal",data.stats.total||0);setElText("betsWins",data.stats.wins||0);setElText("betsLosses",data.stats.losses||0);setElText("betsWinRate",(data.stats.winRate||0)+"%");}
+}
+window.resolveBet=async function(id,outcome){const r=await API.patch("/api/bets/"+id+"/resolve",{outcome});if(r){window.showToast(outcome==="yes"?"WIN resolved!": "LOSS resolved",outcome==="yes"?"success":"error");refreshBets();refreshDash();}};
+
+async function refreshBankroll(){
+  const d=await API.get("/api/bankroll");if(!d)return;
+  setElText("bankrollBalance","$"+(d.balance||0).toFixed(2));
+  setElText("bankrollROI",(d.roi>=0?"+":"")+d.roi.toFixed(2)+"%");
+  setElText("bankrollPnl",(d.pnl>=0?"+":"")+"$"+d.pnl.toFixed(2));
+  const c=document.getElementById("bankrollChart");
+  if(c&&d.history?.length){const ctx=c.getContext("2d"),W=c.width,H=c.height,vals=d.history.map(h=>h.balance),mn=Math.min(...vals)*.99,mx=Math.max(...vals)*1.01,rg=mx-mn||1;const toY=v=>H-8-((v-mn)/rg)*(H-16),toX=i=>(i/(d.history.length-1))*W;ctx.clearRect(0,0,W,H);const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"rgba(0,212,255,.2)");g.addColorStop(1,"rgba(0,212,255,0)");ctx.beginPath();d.history.forEach((h,i)=>i===0?ctx.moveTo(toX(i),toY(h.balance)):ctx.lineTo(toX(i),toY(h.balance)));ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.fillStyle=g;ctx.fill();ctx.beginPath();d.history.forEach((h,i)=>i===0?ctx.moveTo(toX(i),toY(h.balance)):ctx.lineTo(toX(i),toY(h.balance)));ctx.strokeStyle="#00d4ff";ctx.lineWidth=2;ctx.stroke();}
+}
+
+async function refreshArbitrage(){
+  const data=await API.get("/api/arbitrage");if(!data)return;
+  const all=[...(data.yesno||[]),...(data.cross||[]),...(data.momentum||[])];
+  const grid=document.getElementById("arbGrid");if(!grid)return;
+  grid.innerHTML=all.length?all.map(a=>{const c=a.edge_pct>=5?"#00ff88":a.edge_pct>=2?"#f5c518":"#ff3355";const lbl=a.type==="yes_no"?"YES+NO ARB":a.type==="cross_platform"?"CROSS-PLATFORM":"MOMENTUM LAG";return"<div style="background:#0f1623;border:1px solid #1a2638;border-radius:10px;padding:14px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><span style="font-size:9px;color:"+c+";font-weight:700">"+lbl+"</span><span style="font-size:14px;font-weight:800;font-family:Space Mono,monospace;color:"+c+"">+"+a.edge_pct+"%</span></div><div style="font-size:12px;font-weight:600">"+a.market+"</div></div>";}).join(""): "<div style="text-align:center;padding:40px;color:#3d5470">No opportunities found</div>";
+  setElText("arbScanStatus","Last scan: "+new Date(data.ts).toLocaleTimeString()+" · "+all.length+" found");
+}
+window.runArbScan=async function(){setElText("arbScanStatus","Scanning...");await API.post("/api/arbitrage/scan",{});refreshArbitrage();};
+
+async function loadSettings(){
+  const d=await API.get("/api/settings");if(!d)return;
+  if(d.keySet)Object.entries(d.keySet).forEach(([k,v])=>{const e=document.getElementById("keyBadge_"+k);if(e){e.textContent=v?"SET":"EMPTY";e.style.color=v?"#00ff88":"#ff3355";}});
+  if(d.autobet){setElVal("cfg_maxBet",d.autobet.maxBet);setElVal("cfg_minConf",d.autobet.minConf);setElVal("cfg_dailyLimit",d.autobet.dailyLimit);}
+}
+window.saveKeys=async function(){
+  const keys={};["anthropic","kalshi","kalshiSecret","oddsApi","manifold","coingecko"].forEach(k=>{const e=document.getElementById("key_"+k);if(e?.value?.trim())keys[k]=e.value.trim();});
+  if(!Object.keys(keys).length){window.showToast("No keys entered","info");return;}
+  const r=await API.post("/api/settings/keys",keys);if(r?.ok){window.showToast("Keys saved!","success");loadSettings();}
+};
+window.saveAutoBetSettings=async function(){
+  const s={maxBet:parseFloat(document.getElementById("cfg_maxBet")?.value||10),minConf:parseInt(document.getElementById("cfg_minConf")?.value||75),dailyLimit:parseFloat(document.getElementById("cfg_dailyLimit")?.value||50),enabled:document.getElementById("autoBetToggle")?.checked||false};
+  const r=await API.post("/api/settings/autobet",s);if(r?.ok)window.showToast("Settings saved!","success");
+};
+
+const _og=window.goTo;
+window.goTo=function(page){
+  if(_og)_og(page);
+  setTimeout(()=>{
+    if(page==="dashboard")refreshDash();
+    if(page==="markets")refreshMarkets();
+    if(page==="bets")refreshBets();
+    if(page==="bankroll")refreshBankroll();
+    if(page==="arbitrage")refreshArbitrage();
+    if(page==="settings")loadSettings();
+  },150);
+};
+
+window.addEventListener("load",()=>setTimeout(()=>{refreshDash();loadSettings();},600));
+window.refreshDashboard=refreshDash;
+window.refreshMarkets=refreshMarkets;
+window.refreshBets=refreshBets;
+window.refreshBankroll=refreshBankroll;
+window.refreshArbitrage=refreshArbitrage;
+</script></body>
+</html>
